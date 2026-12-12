@@ -105,6 +105,16 @@ for attempt in $(seq 1 60); do
 done
 test "$healthy" = true || { echo 'Startup failed; ingress remains paused. Use the recorded recovery backup.'; exit 1; }
 docker compose --env-file .env -f docker-compose.phosrvr.yml up -d nginx
+# Compose can return while the entrypoint is still starting the Nginx master.
+proxy_ready=false
+for attempt in $(seq 1 30); do
+  if docker exec battleship-nginx sh -ec 'test -s /run/nginx.pid && kill -0 "$(cat /run/nginx.pid)"'; then
+    proxy_ready=true
+    break
+  fi
+  sleep 1
+done
+test "$proxy_ready" = true || { echo 'Nginx master did not become ready' >&2; exit 1; }
 # Nginx resolves upstream container addresses at configuration load time.
 docker exec battleship-nginx nginx -t
 docker exec battleship-nginx nginx -s reload
