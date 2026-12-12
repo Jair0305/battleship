@@ -92,7 +92,7 @@ public class CheckJavaTrust {
                 checked++;
             }
         }
-        if (checked != 14) throw new IllegalStateException("Expected all 14 published chains");
+        if (checked != 16) throw new IllegalStateException("Expected all 16 published chains");
         System.out.printf("Java trust chains: checked=%d accepted=%d rejected=%d%n", checked, accepted, checked - accepted);
         if (!baseline && accepted != 0) throw new IllegalStateException("Compromised certificate chains are still trusted");
     }

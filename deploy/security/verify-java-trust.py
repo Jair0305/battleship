@@ -19,7 +19,9 @@ def main():
     args = parser.parse_args()
     with urllib.request.urlopen("https://emudhra.we-have-a-problem.com/chains.zip", timeout=60) as response:
         data = response.read()
-    if hashlib.sha256(data).hexdigest() != "7b949956955fc501a30f4d98d2f513d34c0bbbe92e29a968194c96e097ce2345":
+    # The November archive includes the fourteen original chains and two
+    # rollover cases, all anchored in the same pinned roots.
+    if hashlib.sha256(data).hexdigest() != "afb9d69e8e5fc9eb0c08d5fe4baafc67edbcced2d63af2f9deb62edb6431d4a9":
         raise RuntimeError("Published certificate fixture changed; review before using it")
     with urllib.request.urlopen("https://emudhra.we-have-a-problem.com/roots.json", timeout=60) as response:
         roots_data = response.read()
@@ -35,14 +37,21 @@ def main():
             path = root / "roots" / (str(index) + ".pem")
             path.write_text(certificate["pem"])
             path.chmod(0o644)
+        counts = {"regular": 0, "rollover": 0}
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             for member in archive.infolist():
                 path = PurePosixPath(member.filename)
-                if path.parent != PurePosixPath("chains") or path.suffix != ".pem":
+                if path.suffix != ".pem":
                     continue
+                if path.parent.parent != PurePosixPath("chains") or path.parent.name not in counts:
+                    raise RuntimeError("Unexpected certificate fixture path")
                 destination = root / "chains" / path.name
-                destination.write_bytes(archive.read(member))
+                with destination.open("xb") as output:
+                    output.write(archive.read(member))
                 destination.chmod(0o644)
+                counts[path.parent.name] += 1
+        if counts != {"regular": 14, "rollover": 2}:
+            raise RuntimeError("Incomplete certificate fixture set")
         fingerprints = directory.parents[1] / "battleship-backend/docker/blocked-cert-fingerprints.txt"
         shutil.copyfile(fingerprints, root / "fingerprints.txt")
         (root / "fingerprints.txt").chmod(0o644)
