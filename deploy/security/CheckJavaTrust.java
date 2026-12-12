@@ -15,7 +15,10 @@ import javax.net.ssl.X509TrustManager;
 public class CheckJavaTrust {
     public static void main(String[] args) throws Exception {
         if (args[0].equals("--https-control")) {
-            var connection = (HttpsURLConnection) new java.net.URI("https://repo.maven.apache.org/maven2/").toURL().openConnection();
+            // Exercise the same public TLS endpoint used to fetch Maven in CI.
+            var connection = (HttpsURLConnection) new java.net.URI(
+                    "https://maven-central.storage-download.googleapis.com/maven2/"
+                    + "org/apache/maven/apache-maven/3.9.6/apache-maven-3.9.6.pom").toURL().openConnection();
             connection.setConnectTimeout(10000);
             connection.setReadTimeout(10000);
             if (connection.getResponseCode() != 200) throw new IllegalStateException("HTTPS control failed");

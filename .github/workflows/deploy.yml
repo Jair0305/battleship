@@ -59,9 +59,11 @@ jobs:
 
       - name: Test backend
         working-directory: battleship-backend
+        env:
+          MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
         run: |
           chmod +x mvnw
-          ./mvnw test
+          ./mvnw --settings .mvn/ci.xml test
 
       - name: Set up Node
         uses: actions/setup-node@v4

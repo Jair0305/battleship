@@ -17,7 +17,9 @@ COPY .mvn .mvn
 COPY mvnw pom.xml ./
 COPY src src
 
-RUN chmod +x mvnw && ./mvnw -B -DskipTests=${MAVEN_SKIP_TESTS} package
+RUN chmod +x mvnw \
+    && MVNW_REPOURL=https://maven-central.storage-download.googleapis.com/maven2 \
+       ./mvnw --settings .mvn/ci.xml -B -DskipTests=${MAVEN_SKIP_TESTS} package
 
 FROM ${ALPINE_IMAGE}
 
