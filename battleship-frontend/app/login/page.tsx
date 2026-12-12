@@ -21,7 +21,7 @@ export default function LoginPage() {
       await login(username, password);
       router.push("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo iniciar sesion");
+      setError(err instanceof Error ? err.message : "No se pudo iniciar sesión");
     } finally {
       setLoading(false);
     }
@@ -29,11 +29,11 @@ export default function LoginPage() {
 
   return (
     <div className="mx-auto grid min-h-[calc(100dvh-180px)] max-w-md place-items-center py-10">
-      <GamePanel title="Iniciar sesion" eyebrow="Acceso" className="nightly-frame-strong nightly-pop w-full">
+      <GamePanel title="Iniciar sesión" eyebrow="Acceso" className="nightly-frame-strong w-full">
         <p className="text-sm leading-6 text-night-muted">Entra con tu cuenta para conservar rating e historial competitivo.</p>
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           <Field label="Usuario" value={username} onChange={setUsername} autoComplete="username" />
-          <Field label="Contrasena" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
+          <Field label="Contraseña" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
           {error && <ErrorState body={error} />}
           <GameButton type="submit" disabled={loading} className="w-full">
             {loading ? "Entrando..." : "Entrar"}

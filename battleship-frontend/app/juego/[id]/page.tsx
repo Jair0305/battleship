@@ -5,7 +5,6 @@ import { useParams, useRouter } from "next/navigation";
 import EntryScreen from "../../components/EntryScreen";
 import { api } from "../../lib/api";
 import {
-  BOARD_SIZE,
   FLEET,
   type ChatMessage,
   type ShipPlacement,
@@ -14,7 +13,7 @@ import {
 } from "../../lib/types";
 import { useSessionUser } from "../../hooks/useSessionUser";
 import { useRealtime } from "../../hooks/useRealtime";
-import type { PlacementPreview } from "../../components/battleship/BattleshipBoard";
+import { buildPlacementPreview, randomFleet } from "../../lib/fleet";
 import { TableSurface } from "../../components/battleship/TableSurface";
 import type { Seat } from "../../components/battleship/TableWidgets";
 import { GamePanel, LoadingState } from "../../components/nightly/primitives";
@@ -52,6 +51,13 @@ function getServerClockSnapshot() {
   return 0;
 }
 
+function isChatMessage(message: unknown): message is ChatMessage {
+  if (!message || typeof message !== "object") return false;
+  const item = message as Partial<ChatMessage>;
+  return typeof item.sender === "string" && typeof item.content === "string"
+    && typeof item.type === "string" && typeof item.receivedAt === "string";
+}
+
 function appendChatMessage(current: ChatMessage[], message: ChatMessage) {
   const alreadyShown = current.some(
     (item) =>
@@ -61,7 +67,9 @@ function appendChatMessage(current: ChatMessage[], message: ChatMessage) {
       item.receivedAt === message.receivedAt,
   );
   if (alreadyShown) return current;
-  return [...current.slice(-49), message];
+  return [...current, message]
+    .sort((a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt))
+    .slice(-50);
 }
 
 export default function TablePage() {
@@ -82,7 +90,7 @@ function TableExperience({ mesaId }: { mesaId: number }) {
     return <EntryScreen />;
   }
 
-  return <AuthedTableExperience mesaId={mesaId} />;
+  return <AuthedTableExperience key={session.id} mesaId={mesaId} />;
 }
 
 function AuthedTableExperience({ mesaId }: { mesaId: number }) {
@@ -102,8 +110,19 @@ function AuthedTableExperience({ mesaId }: { mesaId: number }) {
   const [lastSnapshotAt, setLastSnapshotAt] = useState(() => Date.now());
   const lastPartidaIdRef = useRef<number | null>(null);
   const chatSendingRef = useRef(false);
+  const [sendingChat, setSendingChat] = useState(false);
+  const actionInFlight = useRef(false);
+  const newestServerTime = useRef(-Infinity);
+  const joined = useRef(false);
+  const initialJoin = useRef<Promise<TableSnapshot> | null>(null);
 
   const applyTable = useCallback((snapshot: TableSnapshot) => {
+    const timestamp = Date.parse(snapshot.serverNow);
+    if (Number.isFinite(timestamp)) {
+      if (timestamp < newestServerTime.current) return;
+      newestServerTime.current = timestamp;
+    }
+    if (snapshot.partidaId !== lastPartidaIdRef.current) setShotMessage(null);
     const isNewPlacementRound =
       snapshot.partidaId !== null &&
       snapshot.partidaId !== lastPartidaIdRef.current &&
@@ -121,24 +140,25 @@ function AuthedTableExperience({ mesaId }: { mesaId: number }) {
     setLastSnapshotAt(Date.now());
   }, []);
 
-  const loadTable = useCallback(
-    async (join: boolean) => {
-      setError(null);
-      const snapshot = join ? await api.joinTable(mesaId) : await api.table(mesaId);
-      applyTable(snapshot);
-      setLoading(false);
-      return snapshot;
-    },
-    [applyTable, mesaId],
-  );
+  const refreshTable = useCallback(async () => {
+    if (!joined.current) return;
+    try {
+      const snapshot = await api.table(mesaId);
+      if (joined.current) applyTable(snapshot);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo actualizar la mesa");
+    }
+  }, [applyTable, mesaId]);
 
   useEffect(() => {
     let alive = true;
     const boot = () => {
       setError(null);
-      api.joinTable(mesaId)
+      initialJoin.current ??= api.joinTable(mesaId);
+      initialJoin.current
         .then((snapshot) => {
           if (!alive || !snapshot) return;
+          joined.current = true;
           applyTable(snapshot);
           setLoading(false);
         })
@@ -151,27 +171,44 @@ function AuthedTableExperience({ mesaId }: { mesaId: number }) {
     boot();
     return () => {
       alive = false;
+      joined.current = false;
     };
   }, [applyTable, mesaId]);
+
+  const resync = async () => {
+    // A seat can be taken over HTTP before the first STOMP subscription
+    // finishes. Merge the gap with any messages already delivered live.
+    try {
+      await initialJoin.current;
+      if (!joined.current) return;
+      void refreshTable();
+      const recent = await api.recentChat(mesaId);
+      if (joined.current && Array.isArray(recent) && recent.length) {
+        setChatMessages(current => recent.filter(isChatMessage).reduce(appendChatMessage, current));
+      }
+    } catch {
+      // Join and table errors are reported by their own handlers. A failed
+      // catch-up must not disconnect the live channel or erase the draft.
+    }
+  };
 
   const connected = useRealtime([
     {
       topic: `/topic/mesas/${mesaId}`,
-      onMessage: () => {
-        loadTable(false).catch((err) => setError(err instanceof Error ? err.message : "No se pudo actualizar la mesa"));
-      },
+      onMessage: refreshTable,
     },
     {
       topic: `/topic/mesas/${mesaId}/chat`,
       onMessage: (message) => {
         try {
-          setChatMessages((current) => appendChatMessage(current, JSON.parse(message.body) as ChatMessage));
+          const next: unknown = JSON.parse(message.body);
+          if (isChatMessage(next)) setChatMessages(current => appendChatMessage(current, next));
         } catch {
           // Ignore malformed notifications; the table snapshot remains authoritative.
         }
       },
     },
-  ]);
+  ], resync);
 
   const mySeat = table?.mySeat ?? table?.privateView?.mySeat ?? null;
   const mySeatSnapshot = mySeat ? seatByCode(table, mySeat) : null;
@@ -197,20 +234,23 @@ function AuthedTableExperience({ mesaId }: { mesaId: number }) {
       !table.privateView.ownShipsPlaced,
   );
 
-  const runAction = async (label: string, action: () => Promise<ActionResult>) => {
+  const runAction = useCallback(async (label: string, action: () => Promise<ActionResult>) => {
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
     setBusy(label);
     setError(null);
     setShotMessage(null);
     try {
       const next = await action();
       if (next) applyTable(next);
-      else await loadTable(false);
+      else if (label !== "leave") await refreshTable();
     } catch (err) {
       setError(err instanceof Error ? err.message : "La accion no se pudo completar");
     } finally {
+      actionInFlight.current = false;
       setBusy(null);
     }
-  };
+  }, [applyTable, refreshTable]);
 
   const handleSit = (seat: Seat) => runAction(`sit-${seat}`, () => api.sit(mesaId, seat));
   const handleStand = () => runAction("stand", () => api.stand(mesaId));
@@ -237,7 +277,7 @@ function AuthedTableExperience({ mesaId }: { mesaId: number }) {
     setError(null);
   };
   const handlePlaceSelectedShip = (cell: string) => {
-    if (!selectedShip) return;
+    if (!selectedShip || !canPlaceShips || actionInFlight.current) return;
     const preview = buildPlacementPreview(selectedShip, cell, orientation, fleet);
     if (!preview.valid) {
       setError(preview.message ?? "Posicion invalida");
@@ -262,17 +302,18 @@ function AuthedTableExperience({ mesaId }: { mesaId: number }) {
   };
   const handleResign = () => runAction("resign", () => api.resign(mesaId));
   const handleRematch = () => runAction("rematch", () => api.rematch(mesaId));
-  const handleShot = (cell: string) =>
+  const handleShot = useCallback((cell: string) =>
     runAction(`shot-${cell}`, async () => {
       const result = await api.shot(mesaId, cell);
       const label = result.result === "WIN" ? "Victoria" : result.result === "SUNK" ? "Hundido" : result.hit ? "Impacto" : "Agua";
       setShotMessage(`${cell}: ${label}`);
       return api.table(mesaId);
-    });
+    }), [mesaId, runAction]);
 
   const handleLeave = () =>
     runAction("leave", async () => {
       await api.leaveTable(mesaId);
+      joined.current = false;
       router.push("/");
     });
 
@@ -280,19 +321,17 @@ function AuthedTableExperience({ mesaId }: { mesaId: number }) {
     const content = chatDraft.trim();
     if (!content || chatSendingRef.current) return;
     chatSendingRef.current = true;
-    setBusy("chat");
+    setSendingChat(true);
     setError(null);
     try {
       const message = await api.chat(mesaId, content);
-      if (!connected) {
-        setChatMessages((current) => appendChatMessage(current, message));
-      }
-      setChatDraft("");
+      setChatMessages((current) => appendChatMessage(current, message));
+      setChatDraft(current => current.trim() === content ? "" : current);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo enviar el mensaje");
     } finally {
       chatSendingRef.current = false;
-      setBusy(null);
+      setSendingChat(false);
     }
   };
 
@@ -304,6 +343,7 @@ function AuthedTableExperience({ mesaId }: { mesaId: number }) {
       table={table}
       connected={connected}
       busy={busy}
+      sendingChat={sendingChat}
       error={error}
       shotMessage={shotMessage}
       mySeat={mySeat}
@@ -326,7 +366,7 @@ function AuthedTableExperience({ mesaId }: { mesaId: number }) {
       chatMessages={chatMessages}
       chatDraft={chatDraft}
       onBackToLobby={() => router.push("/")}
-      onRefresh={() => loadTable(false)}
+      onRefresh={() => { setError(null); void refreshTable(); }}
       onLeave={handleLeave}
       onSit={handleSit}
       onStand={handleStand}
@@ -345,7 +385,7 @@ function AuthedTableExperience({ mesaId }: { mesaId: number }) {
       onShot={handleShot}
       onChatDraftChange={setChatDraft}
       onChatKeyDown={(event) => {
-        if (event.key === "Enter") handleSendChat();
+        if (event.key === "Enter" && !event.nativeEvent.isComposing) void handleSendChat();
       }}
       onSendChat={handleSendChat}
       formatSeconds={formatSeconds}
@@ -377,133 +417,4 @@ function formatSeconds(totalSeconds: number) {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
-}
-
-function buildPlacementPreview(
-  ship: { key: ShipKey; name: string; size: number },
-  startCell: string,
-  orientation: "H" | "V",
-  fleet: ShipPlacement[],
-): PlacementPreview {
-  const start = parseCell(startCell);
-  if (!start) return { cells: [], valid: false, message: "Celda invalida" };
-
-  const cells = Array.from({ length: ship.size }, (_, index) => {
-    const row = orientation === "V" ? start.row + index : start.row;
-    const col = orientation === "H" ? start.col + index : start.col;
-    return cellFrom(row, col);
-  });
-
-  if (cells.some((cell) => cell === null)) {
-    return { cells: cells.filter(Boolean) as string[], valid: false, message: "Sale del tablero" };
-  }
-
-  const normalizedCells = cells as string[];
-  const otherShips = fleet.filter((placed) => placed.key !== ship.key);
-  const occupied = new Map<string, ShipKey>();
-  for (const placed of otherShips) {
-    for (const cell of placed.cells) occupied.set(cell, placed.key);
-  }
-
-  if (normalizedCells.some((cell) => occupied.has(cell))) {
-    return { cells: normalizedCells, valid: false, message: "Se encima con otro barco" };
-  }
-
-  for (const cell of normalizedCells) {
-    for (const occupiedCell of occupied.keys()) {
-      if (touches(cell, occupiedCell)) {
-        return { cells: normalizedCells, valid: false, message: "Los barcos no pueden tocarse" };
-      }
-    }
-  }
-
-  return { cells: normalizedCells, valid: true, message: null };
-}
-
-function parseCell(cell: string) {
-  const match = /^([A-J])(10|[1-9])$/.exec(cell);
-  if (!match) return null;
-  return {
-    row: match[1].charCodeAt(0) - 65,
-    col: Number(match[2]) - 1,
-  };
-}
-
-function cellFrom(row: number, col: number) {
-  if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) return null;
-  return `${String.fromCharCode(65 + row)}${col + 1}`;
-}
-
-function touches(a: string, b: string) {
-  const left = parseCell(a);
-  const right = parseCell(b);
-  if (!left || !right) return false;
-  return Math.abs(left.row - right.row) <= 1 && Math.abs(left.col - right.col) <= 1;
-}
-
-function randomFleet(spec = FLEET) {
-  const occupied = new Set<string>();
-  const ships: ShipPlacement[] = [];
-
-  for (let restart = 0; restart < 200; restart += 1) {
-    occupied.clear();
-    ships.length = 0;
-    let failed = false;
-    for (const ship of spec) {
-      let placed = false;
-      for (let attempt = 0; attempt < 300 && !placed; attempt += 1) {
-        const orientation = Math.random() > 0.5 ? "H" : "V";
-        const maxRow = orientation === "V" ? BOARD_SIZE - ship.size : BOARD_SIZE - 1;
-        const maxCol = orientation === "H" ? BOARD_SIZE - ship.size : BOARD_SIZE - 1;
-        const row = Math.floor(Math.random() * (maxRow + 1));
-        const col = Math.floor(Math.random() * (maxCol + 1));
-        const cells = Array.from({ length: ship.size }, (_, index) => {
-          const nextRow = orientation === "V" ? row + index : row;
-          const nextCol = orientation === "H" ? col + index : col;
-          return `${String.fromCharCode(65 + nextRow)}${nextCol + 1}`;
-        });
-
-        if (!canPlaceRandom(cells, occupied)) continue;
-        cells.forEach((cell) => occupied.add(cell));
-        ships.push({ ...ship, orientation, cells });
-        placed = true;
-      }
-      if (!placed) {
-        failed = true;
-        break;
-      }
-    }
-    if (!failed && ships.length === spec.length) return [...ships];
-  }
-
-  return fallbackFleet(spec);
-}
-
-function canPlaceRandom(cells: string[], occupied: Set<string>) {
-  for (const cell of cells) {
-    if (occupied.has(cell)) return false;
-    for (const occupiedCell of occupied) {
-      if (touches(cell, occupiedCell)) return false;
-    }
-  }
-  return true;
-}
-
-function fallbackFleet(spec = FLEET) {
-  const starts: Record<ShipKey, string[]> = {
-    battleship_1: ["A1", "A2", "A3", "A4"],
-    cruiser_1: ["C1", "C2", "C3"],
-    cruiser_2: ["C6", "C7", "C8"],
-    destroyer_1: ["E1", "E2"],
-    destroyer_2: ["E5", "E6"],
-    destroyer_3: ["E9", "E10"],
-    boat_1: ["G1"],
-    boat_2: ["G3"],
-    boat_3: ["G5"],
-    boat_4: ["G7"],
-  };
-  return spec.map((ship) => {
-    const cells = starts[ship.key] ?? [];
-    return { ...ship, orientation: "H" as const, cells };
-  });
 }

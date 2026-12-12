@@ -13,7 +13,7 @@ export default function Header() {
   const session = useSessionUser();
 
   return (
-    <GameNavbar statusText="Clasico 10x10">
+    <GameNavbar statusText="Clásico 10×10">
       {session ? (
         <>
           <div className="hidden items-center gap-4 sm:flex">

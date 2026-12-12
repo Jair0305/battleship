@@ -76,6 +76,8 @@ public class MultiplayerService {
     private PuntuacionRepository puntuacionRepository;
     @Autowired
     private SimpMessagingTemplate messagingTemplate;
+    @Autowired
+    private RecentTableChat recentChat;
 
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
@@ -753,6 +755,14 @@ public class MultiplayerService {
     }
 
     @Transactional
+    public List<ChatMessageDto> recentMessages(Long mesaId, String token) {
+        SesionJugador session = requireSession(token);
+        Mesa mesa = mesaRepository.findById(mesaId).orElseThrow(() -> notFound("Mesa no encontrada"));
+        if (!mesa.getSpectatorSessionIds().contains(session.getId())) return List.of();
+        return recentChat.forViewer(mesaId, session.getId());
+    }
+
+    @Transactional
     public ChatMessageDto chat(Long mesaId, String token, ChatMessageDto request) {
         SesionJugador session = requireSession(token);
         Mesa mesa = mesaRepository.findById(mesaId).orElseThrow(() -> notFound("Mesa no encontrada"));
@@ -765,6 +775,7 @@ public class MultiplayerService {
             content = content.substring(0, 500);
         }
         ChatMessageDto message = new ChatMessageDto(session.getDisplayName(), content, "CHAT", Instant.now());
+        recentChat.remember(mesaId, mesa.getSpectatorSessionIds(), message);
         messagingTemplate.convertAndSend("/topic/mesas/" + mesa.getId() + "/chat", message);
         return message;
     }

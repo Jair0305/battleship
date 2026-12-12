@@ -1,5 +1,6 @@
 package com.jair.battleship.battleshipbackend;
 
+import com.jair.battleship.battleshipbackend.models.dto.multiplayer.ChatMessageDto;
 import com.jair.battleship.battleshipbackend.models.dto.multiplayer.SessionUser;
 import com.jair.battleship.battleshipbackend.models.dto.multiplayer.ShipPlacement;
 import com.jair.battleship.battleshipbackend.models.dto.multiplayer.ShipPlacementRequest;
@@ -106,6 +107,21 @@ class MultiplayerServiceClassicRulesTests {
         assertThat(json).contains("Public Alpha", "Public Bravo")
                 .doesNotContain(alpha.token(), bravo.token(), "\"token\"", "passwordHash");
         assertThat(service.currentSession(alpha.token()).token()).isEqualTo(alpha.token());
+    }
+
+    @Test
+    void chatRecoveryOnlyIncludesMessagesSentWhilePresentAtThisTable() {
+        var table = newSeatedTable();
+        var visitor = service.createGuest("Visitor");
+        var request = new ChatMessageDto(null, "Hola", null, null);
+        var before = service.chat(table.mesaId(), table.alpha().token(), request);
+        assertThat(service.recentMessages(table.mesaId(), visitor.token())).isEmpty();
+        service.joinTable(table.mesaId(), visitor.token());
+        var after = service.chat(table.mesaId(), table.bravo().token(), request);
+        assertThat(service.recentMessages(table.mesaId(), table.alpha().token())).containsExactly(before, after);
+        assertThat(service.recentMessages(table.mesaId(), visitor.token())).containsExactly(after);
+        service.leaveTable(table.mesaId(), visitor.token());
+        assertThat(service.recentMessages(table.mesaId(), visitor.token())).isEmpty();
     }
 
     @Test

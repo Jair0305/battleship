@@ -81,8 +81,9 @@ function getRankingSnapshot() {
   return rankingSnapshot;
 }
 
+const emptyRanking: RankingItem[] = [];
 function getServerRankingSnapshot() {
-  return [];
+  return emptyRanking;
 }
 
 export default function Leaderboard() {
@@ -91,7 +92,7 @@ export default function Leaderboard() {
   return (
     <GamePanel title="Rating competitivo" eyebrow="Clasificacion" tone="warning">
       {ranking.length === 0 ? (
-        <EmptyState title="Sin partidas rated" body="Los duelos entre cuentas registradas apareceran aqui." />
+        <EmptyState title="Sin partidas clasificatorias" body="Aquí aparecerán los duelos entre cuentas registradas." />
       ) : (
         <ol className="max-h-[30rem] divide-y divide-white/[0.07] overflow-y-auto rounded-night-sm border border-white/[0.08] bg-[#0d0d0c]">
           {ranking.map((item) => (

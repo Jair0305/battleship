@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useMountEffect } from "../hooks/useMountEffect";
 import { useRouter } from "next/navigation";
 import Leaderboard from "./Leaderboard";
 import { api } from "../lib/api";
@@ -36,71 +38,73 @@ export default function Salas() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [creatingSalaId, setCreatingSalaId] = useState<number | null>(null);
+  const requestId = useRef(0);
 
   const refresh = useCallback(async () => {
+    const id = ++requestId.current;
     try {
       setError(null);
-      setLobby(await api.lobby());
+      const snapshot = await api.lobby();
+      if (requestId.current === id) setLobby(snapshot);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo cargar el lobby");
+      if (requestId.current === id) setError(err instanceof Error ? err.message : "No se pudo cargar el lobby");
     } finally {
-      setLoading(false);
+      if (requestId.current === id) setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+  useMountEffect(() => { void refresh(); });
 
   const connected = useRealtime([
     {
       topic: "/topic/lobby",
       onMessage: () => refresh(),
     },
-  ]);
+  ], refresh);
 
   const rooms = useMemo(() => lobby?.salas ?? [], [lobby]);
   const onlineCount = lobby?.onlinePlayers.length ?? 0;
   const tableCount = rooms.reduce((count, room) => count + room.mesas.length, 0);
 
   const createTable = async (room: RoomSnapshot) => {
+    if (!room.disponible || creatingSalaId !== null) return;
     setCreatingSalaId(room.id);
     try {
       const table = await api.createTable(room.id, `Mesa ${room.mesas.length + 1}`);
-      await api.joinTable(table.id);
       router.push(`/juego/${table.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo crear la mesa");
-    } finally {
       setCreatingSalaId(null);
     }
   };
 
-  const joinTable = async (table: TableSnapshot) => {
-    try {
-      await api.joinTable(table.id);
-      router.push(`/juego/${table.id}`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo entrar a la mesa");
-    }
-  };
+  // The destination joins once, including direct links and reloads.
+  const joinTable = (table: TableSnapshot) => router.push(`/juego/${table.id}`);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <>
+    <section className="night-feature">
+      <div className="night-scene" aria-hidden="true" />
+      <div>
+        <h1 className="font-display text-2xl uppercase sm:text-3xl">Duelo <span className="text-night-signal">contra CPU</span></h1>
+        <p className="mt-1 text-sm text-night-muted">Practica tu puntería con dos niveles de dificultad. Sin rating.</p>
+      </div>
+      <Link href="/practica" className="night-feature-link">Jugar solo <span aria-hidden="true">→</span></Link>
+    </section>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <GameSection
-        eyebrow="Lobby publico"
+        eyebrow="Lobby público"
         title="Mesas activas"
         action={
           <div className="flex flex-wrap items-stretch gap-2">
-            <GameStatus label="Conexion" value={connected ? "Tiempo real" : "Reconectando"} tone={connected ? "success" : "warning"} pulse={!connected} />
+            <GameStatus label="Conexión" value={connected ? "Tiempo real" : "Reconectando"} tone={connected ? "success" : "warning"} pulse={!connected} />
             <GameButton variant="secondary" onClick={refresh}>Refrescar</GameButton>
           </div>
         }
       >
-        <div className="grid gap-3 md:grid-cols-3">
-          <GameScore label="Usuarios" value={onlineCount} />
-          <GameScore label="Mesas" value={tableCount} tone="signal" />
-          <GameScore label="Reglas" value="Clasicas" tone="neutral" />
+        <div className="grid grid-cols-2 gap-3">
+          <GameScore label="En línea" value={lobby ? onlineCount : "—"} />
+          <GameScore label="Mesas" value={lobby ? tableCount : "—"} tone="signal" />
         </div>
 
         {error && <ErrorState body={error} />}
@@ -108,7 +112,7 @@ export default function Salas() {
         {loading ? (
           <LoadingState title="Cargando lobby" body="Buscando salas, mesas y jugadores online." />
         ) : rooms.length === 0 ? (
-          <EmptyState title="Sin salas disponibles" body="El lobby aun no tiene salas publicadas por el backend." />
+          <EmptyState title="Sin salas disponibles" body="Puedes practicar contra la computadora mientras se abre una sala." />
         ) : (
           <div className="space-y-5">
             {rooms.map((room) => (
@@ -116,6 +120,7 @@ export default function Salas() {
                 key={room.id}
                 room={room}
                 creating={creatingSalaId === room.id}
+                disabled={creatingSalaId !== null || !room.disponible}
                 onCreate={() => createTable(room)}
                 onJoin={joinTable}
               />
@@ -145,17 +150,20 @@ export default function Salas() {
         <Leaderboard />
       </aside>
     </div>
+    </>
   );
 }
 
 function RoomPanel({
   room,
   creating,
+  disabled,
   onCreate,
   onJoin,
 }: {
   room: RoomSnapshot;
   creating: boolean;
+  disabled: boolean;
   onCreate: () => void;
   onJoin: (table: TableSnapshot) => void;
 }) {
@@ -164,7 +172,7 @@ function RoomPanel({
       title={room.nombre}
       eyebrow="Sala"
       tone="signal"
-      action={<GameButton onClick={onCreate} disabled={creating}>{creating ? "Creando..." : "Crear mesa"}</GameButton>}
+      action={<GameButton onClick={onCreate} disabled={disabled}>{creating ? "Creando..." : "Crear mesa"}</GameButton>}
     >
       <div className="mb-4 flex flex-wrap gap-2">
         <GameBadge tone="accent">{room.onlinePlayers} jugadores</GameBadge>
@@ -173,9 +181,9 @@ function RoomPanel({
       </div>
 
       {room.mesas.length === 0 ? (
-        <EmptyState title="Sin mesas" body="Crea una mesa nueva para abrir partida en esta sala." />
+        <EmptyState title="Sin mesas" body={room.disponible ? "Crea una mesa y elige un asiento para empezar." : "Esta sala está cerrada."} />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3">
           {room.mesas.map((table, index) => (
             <TableCard key={table.id} table={table} index={index} onJoin={() => onJoin(table)} />
           ))}
@@ -187,7 +195,7 @@ function RoomPanel({
 
 function TableCard({ table, index, onJoin }: { table: TableSnapshot; index: number; onJoin: () => void }) {
   const seats = [table.seatA, table.seatB];
-  const isJoinable = table.estado !== "CANCELLED";
+  const isJoinable = table.estado !== "CANCELLED" && table.estado !== "CANCELADA";
 
   return (
     <GameCard interactive className="relative flex min-h-64 flex-col overflow-hidden" tone={table.estado === "IN_PROGRESS" ? "accent" : "neutral"}>
@@ -220,7 +228,7 @@ function TableCard({ table, index, onJoin }: { table: TableSnapshot; index: numb
       </div>
 
       <GameButton onClick={onJoin} disabled={!isJoinable} variant={table.estado === "CANCELLED" ? "ghost" : "secondary"} className="mt-4 w-full">
-        Entrar
+        {!isJoinable ? "Cancelada" : table.mySeat ? "Volver a la mesa" : seats.every(seat => seat.occupied) ? "Ver mesa" : "Entrar"}
       </GameButton>
     </GameCard>
   );

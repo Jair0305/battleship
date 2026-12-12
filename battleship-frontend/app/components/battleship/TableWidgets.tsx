@@ -89,12 +89,14 @@ export function StatusStrip({
   formatSeconds: (seconds: number) => string;
 }) {
   const view = table.privateView;
-  const turnName = table.turnoActualJugadorId === table.seatA.jugadorId ? table.seatA.displayName : table.seatB.displayName;
-  const winnerName = table.ganadorId === table.seatA.jugadorId ? table.seatA.displayName : table.ganadorId === table.seatB.jugadorId ? table.seatB.displayName : null;
+  const playerName = (id: number | null) => id === null ? null : table.seatA.jugadorId === id
+    ? table.seatA.displayName : table.seatB.jugadorId === id ? table.seatB.displayName : null;
+  const turnName = playerName(table.turnoActualJugadorId);
+  const winnerName = playerName(table.ganadorId);
   const criticalTime = (table.estado === "IN_PROGRESS" && turnRemaining <= 10) || Boolean(table.readyDeadlineAt && readyRemaining <= 5);
 
   return (
-    <div className="grid gap-3 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
       <GameStatus label="Rol" value={mySeat ? `Jugador ${mySeat}` : "Espectador"} />
       <GameStatus label="Estado" value={battleStateLabel[table.estado] ?? table.estado} tone={table.estado === "IN_PROGRESS" ? "accent" : "neutral"} />
       <GameStatus

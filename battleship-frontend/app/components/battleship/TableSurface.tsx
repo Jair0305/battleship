@@ -1,8 +1,9 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
+import { memo, type KeyboardEvent } from "react";
 import type { ChatMessage, SeatSnapshot, ShipKey, ShipPlacement, TableSnapshot } from "../../lib/types";
-import { BoardGrid, PlacementBoard, type PlacementPreview } from "./BattleshipBoard";
+import { BoardGrid, PlacementBoard } from "./BattleshipBoard";
+import { fleetToCells, type PlacementPreview } from "../../lib/fleet";
 import {
   EndRoundBanner,
   SeatCard,
@@ -20,6 +21,7 @@ export function TableSurface({
   table,
   connected,
   busy,
+  sendingChat,
   error,
   shotMessage,
   mySeat,
@@ -67,6 +69,7 @@ export function TableSurface({
   table: TableSnapshot;
   connected: boolean;
   busy: string | null;
+  sendingChat: boolean;
   error: string | null;
   shotMessage: string | null;
   mySeat: Seat | null;
@@ -146,8 +149,8 @@ export function TableSurface({
       )}
       <EndRoundBanner table={table} mySeat={mySeat} onRematch={onRematch} onLeave={onLeave} busy={busy} />
 
-      <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
-        <aside className="min-w-0 space-y-4">
+      <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+        <aside className={isActiveRound ? "order-last min-w-0 space-y-4 lg:order-none" : "min-w-0 space-y-4"}>
           <Panel title="Asientos" eyebrow="Mesa">
             <div className="space-y-3">
               <SeatCard seat={table.seatA} canSit={canTakeSeat && !table.seatA.occupied} isMine={mySeat === "A"} busy={busy === "sit-A"} onSit={() => onSit("A")} />
@@ -173,7 +176,7 @@ export function TableSurface({
             <ChatPanel
               messages={chatMessages}
               draft={chatDraft}
-              busy={busy}
+              busy={sendingChat ? "chat" : null}
               onDraftChange={onChatDraftChange}
               onKeyDown={onChatKeyDown}
               onSend={onSendChat}
@@ -181,7 +184,7 @@ export function TableSurface({
           </Panel>
         </aside>
 
-        <main className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-4">
           <StatusStrip table={table} mySeat={mySeat} opponentName={opponentSeat?.displayName ?? null} readyRemaining={readyRemaining} turnRemaining={turnRemaining} formatSeconds={formatSeconds} />
           {canPlaceShips && (
             <PlacementPanel
@@ -205,11 +208,11 @@ export function TableSurface({
               formatSeconds={formatSeconds}
             />
           )}
-          <BoardsSection table={table} opponentSeat={opponentSeat} isMyTurn={isMyTurn} onShot={onShot} />
+          {!canPlaceShips && <BoardsSection table={table} opponentSeat={opponentSeat} isMyTurn={isMyTurn} busy={busy !== null} onShot={onShot} />}
           <Panel title="Historial" eyebrow="Registro de disparos">
             <ShotHistory table={table} />
           </Panel>
-        </main>
+        </div>
       </section>
     </div>
   );
@@ -292,7 +295,7 @@ function ChatPanel({
 }) {
   return (
     <>
-      <div className="h-44 space-y-2 overflow-y-auto rounded-night-sm border border-white/10 bg-[#090909]/70 p-3 text-sm">
+      <div role="log" aria-label="Chat de mesa" className="h-44 space-y-2 overflow-y-auto rounded-night-sm border border-white/10 bg-[#090909]/70 p-3 text-sm [overflow-wrap:anywhere]">
         {messages.length === 0 ? (
           <div className="text-night-faint">Sin mensajes todavia</div>
         ) : (
@@ -312,8 +315,9 @@ function ChatPanel({
           onKeyDown={onKeyDown}
           className="nightly-input min-w-0 flex-1 text-sm"
           placeholder="Mensaje"
+          maxLength={500}
         />
-        <GameButton variant="secondary" onClick={onSend} disabled={busy === "chat"}>Enviar</GameButton>
+        <GameButton variant="secondary" onClick={onSend} disabled={busy === "chat" || !draft.trim()}>Enviar</GameButton>
       </div>
     </>
   );
@@ -375,13 +379,13 @@ function PlacementPanel({
           onCellLeave={onCellLeave}
         />
         <div className="space-y-3">
-          <div className="flex flex-wrap gap-2">
+          <fieldset className="flex min-w-0 flex-wrap gap-2" disabled={busy !== null} aria-label="Acciones de flota">
             <GameButton variant="secondary" onClick={onSetOrientation}>Rotar {orientation === "H" ? "Horizontal" : "Vertical"}</GameButton>
             <GameButton variant="secondary" onClick={onRandomFleet}>Aleatorizar</GameButton>
             <GameButton variant="ghost" onClick={onClearFleet}>Limpiar</GameButton>
             <GameButton onClick={onPlaceFleet} disabled={busy === "ships" || fleet.length !== fleetSpec.length}>Confirmar flota</GameButton>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
+          </fieldset>
+          <fieldset disabled={busy !== null} className="grid min-w-0 gap-2 sm:grid-cols-2" aria-label="Barcos disponibles">
             {fleetSpec.map((ship) => {
               const placed = fleet.find((item) => item.key === ship.key);
               const selected = selectedShip?.key === ship.key;
@@ -411,27 +415,29 @@ function PlacementPanel({
                 </div>
               );
             })}
-          </div>
+          </fieldset>
         </div>
       </div>
     </Panel>
   );
 }
 
-function BoardsSection({
+const BoardsSection = memo(function BoardsSection({
   table,
   opponentSeat,
   isMyTurn,
+  busy,
   onShot,
 }: {
   table: TableSnapshot;
   opponentSeat: SeatSnapshot | null | undefined;
   isMyTurn: boolean;
+  busy: boolean;
   onShot: (cell: string) => void;
 }) {
   if (!table.privateView) return <SpectatorBoards table={table} />;
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
       <Panel title="Tu tablero" eyebrow="Flota propia" tone="signal">
         <BoardGrid
           title={table.seatA.jugadorId === table.privateView.myJugadorId ? table.seatA.displayName ?? "Jugador A" : table.seatB.displayName ?? "Jugador B"}
@@ -442,6 +448,7 @@ function BoardsSection({
       <Panel
         title="Tablero rival"
         eyebrow="Radar"
+        className="order-first md:order-none"
         tone={isMyTurn ? "accent" : "rival"}
         action={isMyTurn ? <GameBadge tone="accent">Tu turno</GameBadge> : undefined}
       >
@@ -449,41 +456,35 @@ function BoardsSection({
           title={opponentSeat?.displayName ?? "Rival"}
           ships={revealedOpponentShips(table)}
           shots={table.privateView.targetShots}
-          canShoot={isMyTurn}
-          disabledReason={isMyTurn ? null : table.estado === "IN_PROGRESS" ? "Espera tu turno" : "La partida no esta en curso"}
+          canShoot={isMyTurn && !busy}
+          disabledReason={isMyTurn ? busy ? "Enviando…" : null : table.estado === "IN_PROGRESS" ? "Espera tu turno" : "Fuera de partida"}
           onCellClick={onShot}
         />
       </Panel>
     </div>
   );
-}
+});
 
 function Panel({
   title,
   eyebrow,
+  className,
   tone,
   action,
   children,
 }: {
   title: string;
   eyebrow?: string;
+  className?: string;
   tone?: NightlyTone;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <GamePanel title={title} eyebrow={eyebrow ?? "Battleship"} tone={tone} action={action}>
+    <GamePanel title={title} eyebrow={eyebrow ?? "Battleship"} tone={tone} action={action} className={className}>
       {children}
     </GamePanel>
   );
-}
-
-function fleetToCells(fleet: ShipPlacement[]) {
-  const cells: Record<string, string> = {};
-  for (const ship of fleet) {
-    for (const cell of ship.cells) cells[cell] = ship.name;
-  }
-  return cells;
 }
 
 function revealedOpponentShips(table: TableSnapshot) {

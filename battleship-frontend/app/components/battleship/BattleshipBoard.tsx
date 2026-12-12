@@ -2,15 +2,12 @@
 
 import { BOARD_SIZE, type CellShot } from "../../lib/types";
 import { cn } from "../nightly/primitives";
+import { parseCell, type PlacementPreview } from "../../lib/fleet";
 
 const rows = Array.from({ length: BOARD_SIZE }, (_, index) => String.fromCharCode(65 + index));
 const cols = Array.from({ length: BOARD_SIZE }, (_, index) => index + 1);
 
-export type PlacementPreview = {
-  cells: string[];
-  valid: boolean;
-  message: string | null;
-};
+const shotLabels = { MISS: "Agua", HIT: "Impacto", SUNK: "Hundido" };
 
 export function PlacementBoard({
   ships,
@@ -33,7 +30,7 @@ export function PlacementBoard({
       <div className="mb-3 flex items-center justify-between gap-3">
         <h3 className="truncate font-display text-xl uppercase text-night-text">Tu flota</h3>
         <span className={preview?.valid === false ? "font-mono text-xs text-night-danger" : "font-mono text-xs text-night-faint"}>
-          {preview?.message ?? "Click para colocar"}
+          {preview?.message ?? "Elige una casilla"}
         </span>
       </div>
       <BoardFrame>
@@ -56,6 +53,8 @@ export function PlacementBoard({
                   onClick={() => onCellClick(cell)}
                   onMouseEnter={() => onCellEnter(cell)}
                   onMouseLeave={onCellLeave}
+                  onFocus={() => onCellEnter(cell)}
+                  onBlur={onCellLeave}
                   aria-label={isBlocked ? `${cell}, zona de separacion bloqueada` : `Colocar barco en ${cell}`}
                   className={placementCellClassName(hasShip, isBlocked, inPreview, preview?.valid ?? true)}
                   title={isBlocked ? `${cell} - zona de separacion` : cell}
@@ -109,12 +108,12 @@ export function BoardGrid({
                   type="button"
                   onClick={() => interactive && onCellClick?.(cell)}
                   disabled={!interactive}
-                  aria-label={`${interactive ? "Disparar a" : "Celda"} ${cell}${hasShip ? ` con ${ships[cell]}` : ""}${shot ? ` resultado ${shot}` : ""}`}
-                  title={`${cell}${hasShip ? ` - ${ships[cell]}` : ""}${shot ? ` - ${shot}` : ""}`}
+                  aria-label={`${interactive ? "Disparar a" : "Celda"} ${cell}${hasShip ? ` con ${ships[cell]}` : ""}${shot ? `, ${shotLabels[shot]}` : ""}`}
+                  title={`${cell}${hasShip ? ` - ${ships[cell]}` : ""}${shot ? ` - ${shotLabels[shot]}` : ""}`}
                   data-interactive={interactive}
                   className={cellClassName(hasShip, shot)}
                 >
-                  {shot === "MISS" ? "." : shot === "HIT" ? "X" : shot === "SUNK" ? "!" : hasShip ? "" : ""}
+                  {shot === "MISS" ? "•" : shot === "HIT" ? "×" : shot === "SUNK" ? "!" : ""}
                 </button>
               );
             })}
@@ -128,7 +127,7 @@ export function BoardGrid({
 function BoardFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-w-0 max-w-full overflow-x-auto pb-2">
-      <div className="nightly-board nightly-ticks grid w-full min-w-[360px] max-w-[484px] grid-cols-[24px_repeat(10,minmax(0,1fr))] gap-1 rounded-night-sm p-2">
+      <div className="nightly-board nightly-ticks mx-auto grid w-full max-w-[484px] grid-cols-[18px_repeat(10,minmax(0,1fr))] gap-[2px] rounded-night-sm p-1 sm:gap-1 sm:p-2">
         {children}
       </div>
     </div>
@@ -168,7 +167,7 @@ function placementBlockedCells(ships: Record<string, string>) {
   const blocked = new Set<string>();
 
   for (const cell of occupied) {
-    const parsed = parseBoardCell(cell);
+    const parsed = parseCell(cell);
     if (!parsed) continue;
     for (let row = parsed.row - 1; row <= parsed.row + 1; row += 1) {
       for (let col = parsed.col - 1; col <= parsed.col + 1; col += 1) {
@@ -180,10 +179,4 @@ function placementBlockedCells(ships: Record<string, string>) {
   }
 
   return blocked;
-}
-
-function parseBoardCell(cell: string) {
-  const match = /^([A-J])(10|[1-9])$/.exec(cell);
-  if (!match) return null;
-  return { row: match[1].charCodeAt(0) - 65, col: Number(match[2]) - 1 };
 }

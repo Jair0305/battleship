@@ -3,7 +3,11 @@ package com.jair.battleship.battleshipbackend.controllers;
 import com.jair.battleship.battleshipbackend.models.dto.multiplayer.*;
 import com.jair.battleship.battleshipbackend.services.MultiplayerService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/mesas")
@@ -64,6 +68,13 @@ public class MesaController {
     @PostMapping("/{mesaId}/rematch")
     public TableSnapshot rematch(@PathVariable Long mesaId, @RequestHeader("X-Session-Token") String token) {
         return multiplayerService.rematch(mesaId, token);
+    }
+
+    @GetMapping("/{mesaId}/chat")
+    public ResponseEntity<List<ChatMessageDto>> recentChat(@PathVariable Long mesaId,
+            @RequestHeader("X-Session-Token") String token) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(multiplayerService.recentMessages(mesaId, token));
     }
 
     @PostMapping("/{mesaId}/chat")

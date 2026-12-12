@@ -18,7 +18,7 @@ export default function RegisterPage() {
     event.preventDefault();
     setError(null);
     if (password !== passwordConfirm) {
-      setError("Las contrasenas no coinciden");
+      setError("Las contraseñas no coinciden");
       return;
     }
     setLoading(true);
@@ -34,12 +34,12 @@ export default function RegisterPage() {
 
   return (
     <div className="mx-auto grid min-h-[calc(100dvh-180px)] max-w-md place-items-center py-10">
-      <GamePanel title="Crear cuenta" eyebrow="Perfil competitivo" className="nightly-frame-strong nightly-pop w-full">
-        <p className="text-sm leading-6 text-night-muted">Registro simple: usuario y dos veces contrasena. Las partidas rated usan esta cuenta.</p>
+      <GamePanel title="Crear cuenta" eyebrow="Perfil competitivo" className="nightly-frame-strong w-full">
+        <p className="text-sm leading-6 text-night-muted">Registra tus partidas y compite por un lugar en la clasificación.</p>
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           <Field label="Usuario" value={username} onChange={setUsername} autoComplete="username" />
-          <Field label="Contrasena" type="password" value={password} onChange={setPassword} autoComplete="new-password" />
-          <Field label="Confirmar contrasena" type="password" value={passwordConfirm} onChange={setPasswordConfirm} autoComplete="new-password" />
+          <Field label="Contraseña" type="password" value={password} onChange={setPassword} autoComplete="new-password" />
+          <Field label="Confirmar contraseña" type="password" value={passwordConfirm} onChange={setPasswordConfirm} autoComplete="new-password" />
           {error && <ErrorState body={error} />}
           <GameButton type="submit" disabled={loading} className="w-full">
             {loading ? "Creando..." : "Crear cuenta"}
@@ -48,7 +48,7 @@ export default function RegisterPage() {
         <div className="mt-4 text-center text-sm text-night-muted">
           Ya tienes cuenta?{" "}
           <Link href="/login" className={gameButtonClassName("ghost", "sm")}>
-            Inicia sesion
+            Inicia sesión
           </Link>
         </div>
       </GamePanel>

@@ -170,6 +170,7 @@ export const api = {
     }),
   resign: (mesaId: number) => request<TableSnapshot>(`/api/mesas/${mesaId}/resign`, { method: 'POST' }),
   rematch: (mesaId: number) => request<TableSnapshot>(`/api/mesas/${mesaId}/rematch`, { method: 'POST' }),
+  recentChat: (mesaId: number) => request<ChatMessage[]>(`/api/mesas/${mesaId}/chat`, { cache: 'no-store' }),
   chat: (mesaId: number, content: string) =>
     request<ChatMessage>(`/api/mesas/${mesaId}/chat`, {
       method: 'POST',

@@ -17,7 +17,7 @@ const config: Config = {
           line: "rgba(241, 251, 134, 0.16)",
           text: "#f7f7ef",
           muted: "#a3a398",
-          faint: "#7a7a6f",
+          faint: "#95958b",
           accent: "#b9f95a",
           "accent-strong": "#d7ff73",
           "accent-ink": "#101309",

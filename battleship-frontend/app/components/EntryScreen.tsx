@@ -2,6 +2,7 @@
 
 import type { FormEvent } from "react";
 import { useState } from "react";
+import Link from "next/link";
 import { createGuest, login, register } from "../lib/api";
 import { BOARD_SIZE, FLEET, type SessionUser } from "../lib/types";
 import {
@@ -10,7 +11,6 @@ import {
   GameButton as NightlyButton,
   GameHero,
   GamePanel,
-  GameScore,
   cn,
 } from "./nightly/primitives";
 
@@ -31,16 +31,16 @@ const fleetClasses = Array.from(
   }, new Map<number, { name: string; size: number; count: number }>()).values(),
 ).sort((a, b) => b.size - a.size);
 
-const heroEyebrow = <GameBadge tone="accent">Nightly Games / mesa publica</GameBadge>;
-const heroTitle = <>Battle<wbr />ship</>;
+const heroEyebrow = <GameBadge tone="accent">Nightly Games / Duelo naval</GameBadge>;
+const heroTitle = <>Battle<span className="text-night-signal">ship</span></>;
 const heroStats = (
-  <div className="max-w-xl space-y-6">
-    <div className="grid grid-cols-3 gap-3">
-      <GameScore label="Tablero" value={`${BOARD_SIZE}x${BOARD_SIZE}`} />
-      <GameScore label="Flota" value={FLEET.length} tone="signal" />
-      <GameScore label="Modo" value="En vivo" tone="neutral" />
+  <div className="space-y-4">
+    <div className="night-scene" aria-hidden="true" />
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm leading-6 text-night-muted">Dos flotas de {FLEET.length} barcos.<br />Un océano de {BOARD_SIZE} × {BOARD_SIZE} casillas.</p>
+      <Link className="night-feature-link" href="/practica">Jugar contra CPU <span aria-hidden="true">→</span></Link>
     </div>
-    <dl className="grid gap-px overflow-hidden rounded-night-sm border border-night-signal/20 bg-white/[0.06] sm:grid-cols-2">
+    <dl className="hidden gap-px overflow-hidden rounded-night-sm border border-night-signal/20 bg-white/[0.06] lg:grid lg:grid-cols-2">
       {fleetClasses.map((ship) => (
         <div key={ship.size} className="flex items-center justify-between gap-3 bg-[#0d0e0f] px-3 py-2.5">
           <dt className="min-w-0 truncate font-mono text-[0.65rem] uppercase tracking-[0.14em] text-night-muted">
@@ -70,7 +70,7 @@ export default function EntryScreen({ onAuthenticated }: { onAuthenticated?: (se
     event.preventDefault();
     setError(null);
     if (!username.trim() || !password) {
-      setError("Usuario y contrasena requeridos");
+      setError("Usuario y contraseña requeridos");
       return;
     }
     setLoading(true);
@@ -78,7 +78,7 @@ export default function EntryScreen({ onAuthenticated }: { onAuthenticated?: (se
       const session = await login(username.trim(), password);
       onAuthenticated?.(session);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo iniciar sesion");
+      setError(err instanceof Error ? err.message : "No se pudo iniciar sesión");
     } finally {
       setLoading(false);
     }
@@ -88,11 +88,11 @@ export default function EntryScreen({ onAuthenticated }: { onAuthenticated?: (se
     event.preventDefault();
     setError(null);
     if (!username.trim() || !password) {
-      setError("Usuario y contrasena requeridos");
+      setError("Usuario y contraseña requeridos");
       return;
     }
     if (password !== passwordConfirm) {
-      setError("Las contrasenas no coinciden");
+      setError("Las contraseñas no coinciden");
       return;
     }
     setLoading(true);
@@ -124,7 +124,7 @@ export default function EntryScreen({ onAuthenticated }: { onAuthenticated?: (se
     ? (
       <form onSubmit={submitLogin} className="space-y-4">
         <Field label="Usuario" value={username} onChange={setUsername} autoComplete="username" />
-        <Field label="Contrasena" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
+        <Field label="Contraseña" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
         <PrimaryButton loading={loading} label="Entrar" loadingLabel="Entrando..." />
       </form>
     )
@@ -132,8 +132,8 @@ export default function EntryScreen({ onAuthenticated }: { onAuthenticated?: (se
       ? (
         <form onSubmit={submitRegister} className="space-y-4">
           <Field label="Usuario" value={username} onChange={setUsername} autoComplete="username" />
-          <Field label="Contrasena" type="password" value={password} onChange={setPassword} autoComplete="new-password" />
-          <Field label="Repetir contrasena" type="password" value={passwordConfirm} onChange={setPasswordConfirm} autoComplete="new-password" />
+          <Field label="Contraseña" type="password" value={password} onChange={setPassword} autoComplete="new-password" />
+          <Field label="Repetir contraseña" type="password" value={passwordConfirm} onChange={setPasswordConfirm} autoComplete="new-password" />
           <PrimaryButton loading={loading} label="Crear cuenta" loadingLabel="Creando..." />
         </form>
       )
@@ -151,19 +151,22 @@ export default function EntryScreen({ onAuthenticated }: { onAuthenticated?: (se
       stats={heroStats}
     >
       <div className="mx-auto w-full max-w-lg lg:mr-0">
-        <GamePanel title={mode === "login" ? "Iniciar sesion" : mode === "register" ? "Registro simple" : "Entrar como invitado"} eyebrow="Acceso" className="nightly-frame-strong">
+        <GamePanel title={mode === "login" ? "Iniciar sesión" : mode === "register" ? "Crear cuenta" : "Entrar como invitado"} eyebrow="Multijugador" className="nightly-frame-strong">
           <div className="grid grid-cols-3 gap-1 rounded-night-sm border border-white/10 bg-[#0b0b0a] p-1" role="group" aria-label="Tipo de acceso">
             {tabs.map((tab) => (
               <button
                 key={tab.key}
                 type="button"
                 aria-pressed={mode === tab.key}
+                disabled={loading}
                 onClick={() => {
                   setMode(tab.key);
+                  setPassword("");
+                  setPasswordConfirm("");
                   setError(null);
                 }}
                 className={cn(
-                  "nightly-segment min-h-10 rounded-night-sm px-3 py-2 font-mono text-xs font-semibold uppercase tracking-[0.12em]",
+                  "nightly-segment min-h-10 rounded-night-sm px-1 py-2 font-mono text-[0.65rem] font-semibold uppercase sm:text-xs sm:tracking-[0.1em]",
                   mode === tab.key ? "bg-night-accent text-night-accent-ink" : "text-night-muted hover:bg-white/[0.05] hover:text-night-text",
                 )}
               >
@@ -173,7 +176,7 @@ export default function EntryScreen({ onAuthenticated }: { onAuthenticated?: (se
           </div>
 
           <p className="mt-5 text-sm leading-6 text-night-muted">
-            {mode === "register" ? "Usuario, contrasena y confirmacion. Nada mas." : mode === "guest" ? "Sin rating, listo para una partida rapida." : "Usa tu usuario y contrasena para conservar rating."}
+            {mode === "register" ? "Crea tu cuenta para entrar en la clasificación." : mode === "guest" ? "Juega en una mesa pública sin afectar la clasificación." : "Entra para conservar tu historial y tu rating."}
           </p>
 
           {error && <div className="mt-4"><ErrorState body={error} /></div>}

@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import SockJS from 'sockjs-client'
-import { Client, type IMessage, type StompSubscription } from '@stomp/stompjs'
+import { Client, type IMessage } from '@stomp/stompjs'
 import { realtimeUrl } from '../lib/api'
 
 type SubscriptionSpec = {
@@ -10,38 +10,48 @@ type SubscriptionSpec = {
   onMessage: (message: IMessage) => void
 }
 
-export function useRealtime(subscriptions: SubscriptionSpec[]) {
-  const [connected, setConnected] = useState(false)
+export function useRealtime(subscriptions: SubscriptionSpec[], onResync?: () => void) {
+  const [connectedKey, setConnectedKey] = useState('')
+  const topics = subscriptions.map(sub => sub.topic).filter(Boolean).join('|')
+  const deliver = useEffectEvent((topic: string, message: IMessage) => {
+    subscriptions.find(sub => sub.topic === topic)?.onMessage(message)
+  })
+  const refresh = useEffectEvent(() => onResync?.())
 
   useEffect(() => {
-    const activeSubs = subscriptions.filter((sub) => sub.topic)
-    if (activeSubs.length === 0) return
-
-    const socket = new SockJS(realtimeUrl())
+    if (!topics) return
+    let disposed = false
+    const disconnected = () => { if (!disposed) setConnectedKey('') }
+    const resync = () => {
+      if (!disposed && document.visibilityState === 'visible') refresh()
+    }
     const client = new Client({
-      webSocketFactory: () => socket as WebSocket,
+      // STOMP calls the factory again after every disconnect. SockJS sockets
+      // cannot be opened a second time.
+      webSocketFactory: () => new SockJS(realtimeUrl()) as WebSocket,
       reconnectDelay: 3000,
       onConnect: () => {
-        setConnected(true)
-        const handles: StompSubscription[] = activeSubs.map((sub) =>
-          client.subscribe(sub.topic!, sub.onMessage),
-        )
-        ;(client as Client & { __handles?: StompSubscription[] }).__handles = handles
+        if (disposed) return
+        for (const topic of topics.split('|')) {
+          client.subscribe(topic, message => { if (!disposed) deliver(topic, message) })
+        }
+        setConnectedKey(topics)
+        resync()
       },
-      onDisconnect: () => setConnected(false),
-      onStompError: () => setConnected(false),
-      onWebSocketClose: () => setConnected(false),
+      onDisconnect: disconnected,
+      onStompError: disconnected,
+      onWebSocketClose: disconnected,
     })
-
+    document.addEventListener('visibilitychange', resync)
+    window.addEventListener('online', resync)
     client.activate()
     return () => {
-      const handles = (client as Client & { __handles?: StompSubscription[] }).__handles || []
-      handles.forEach((handle) => handle.unsubscribe())
-      client.deactivate()
-      setConnected(false)
+      disposed = true
+      document.removeEventListener('visibilitychange', resync)
+      window.removeEventListener('online', resync)
+      void client.deactivate()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subscriptions.map((sub) => sub.topic).join('|')])
+  }, [topics])
 
-  return connected
+  return Boolean(topics) && connectedKey === topics
 }

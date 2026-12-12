@@ -50,7 +50,7 @@ export function GameNavbar({
         <div className="hidden min-w-0 flex-1 justify-center md:flex">
           {status ?? (
             <div className="flex items-center gap-4">
-              <GameBadge tone="accent">Mesas publicas</GameBadge>
+              <GameBadge tone="accent">Mesas públicas</GameBadge>
               {statusText && <span className="font-mono text-[0.65rem] uppercase tracking-[0.2em] text-night-faint">{statusText}</span>}
             </div>
           )}
@@ -67,7 +67,7 @@ export function GameFooter() {
       <span>Nightly Games / Battleship</span>
       <span className="flex items-center gap-2">
         <span aria-hidden="true" className="h-1.5 w-1.5 bg-night-signal" />
-        Clasico / 10x10
+        Clásico / 10×10
       </span>
     </footer>
   );
@@ -87,16 +87,16 @@ export function GameHero({
   stats?: ReactNode;
 }) {
   return (
-    <section className="grid min-h-[calc(100dvh-140px)] items-center gap-8 py-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-14 lg:py-10">
-      <div className="animate-night-enter">
-        {eyebrow && <div className="mb-5">{eyebrow}</div>}
-        <h1 className="max-w-3xl font-display text-5xl uppercase leading-[0.95] text-night-text sm:text-6xl">
+    <section className="mx-auto grid min-h-[calc(100dvh-180px)] max-w-xl items-center gap-6 py-4 lg:max-w-[1160px] lg:grid-cols-[minmax(0,1.3fr)_minmax(380px,1fr)] lg:gap-14">
+      <div className="min-w-0">
+        {eyebrow && <div className="mb-3">{eyebrow}</div>}
+        <h1 className="max-w-3xl font-display text-4xl uppercase leading-none text-night-text sm:text-5xl lg:text-6xl">
           {title}
         </h1>
         {copy && <div className="mt-5 max-w-xl text-sm leading-6 text-night-muted md:text-base md:leading-7">{copy}</div>}
-        {stats && <div className="mt-8">{stats}</div>}
+        {stats && <div className="mt-4">{stats}</div>}
       </div>
-      {children && <div className="nightly-pop">{children}</div>}
+      {children && <div className="min-w-0">{children}</div>}
     </section>
   );
 }
