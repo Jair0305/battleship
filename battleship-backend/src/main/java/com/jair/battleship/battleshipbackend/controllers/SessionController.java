@@ -1,7 +1,10 @@
 package com.jair.battleship.battleshipbackend.controllers;
 
+import com.jair.battleship.battleshipbackend.config.ClientAddress;
 import com.jair.battleship.battleshipbackend.models.dto.multiplayer.SessionUser;
 import com.jair.battleship.battleshipbackend.services.MultiplayerService;
+import com.jair.battleship.battleshipbackend.services.RateLimits;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -14,9 +17,14 @@ public class SessionController {
 
     @Autowired
     private MultiplayerService multiplayerService;
+    @Autowired
+    private RateLimits limits;
+    @Autowired
+    private ClientAddress clientAddress;
 
     @PostMapping("/guest")
-    public SessionUser guest(@RequestBody(required = false) Map<String, String> body) {
+    public SessionUser guest(@RequestBody(required = false) Map<String, String> body, HttpServletRequest request) {
+        limits.newIdentity(clientAddress.of(request));
         String displayName = body == null ? null : body.get("displayName");
         return multiplayerService.createGuest(displayName);
     }

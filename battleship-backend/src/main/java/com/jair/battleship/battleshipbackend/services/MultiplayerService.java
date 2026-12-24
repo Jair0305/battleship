@@ -95,6 +95,8 @@ public class MultiplayerService {
     @Autowired
     private RecentTableChat recentChat;
     @Autowired
+    private RateLimits limits;
+    @Autowired
     private TransactionTemplate transactions;
 
     private final ReentrantLock seatingLock = new ReentrantLock(true);
@@ -274,7 +276,13 @@ public class MultiplayerService {
                 .orElse(true);
     }
 
+    /** Checked before queueing for the seating lock, so whoever insists does not hold up everybody else. */
+    private void limitNewTables(String token) {
+        limits.openTable(transactions.execute(status -> requireSession(token)).getId());
+    }
+
     public TableSnapshot createTable(Long salaId, String token, String requestedName) {
+        limitNewTables(token);
         return seating(() -> {
             SesionJugador session = requireSession(token);
             Sala sala = salaRepository.findById(salaId).orElseThrow(() -> notFound("Sala no encontrada"));
@@ -350,6 +358,7 @@ public class MultiplayerService {
      * or an empty table. Seating goes one at a time, so two people who ask at once end up facing each other.
      */
     public TableSnapshot quickMatch(String token) {
+        limitNewTables(token);
         return seating(() -> {
             SesionJugador session = requireSession(token);
             Mesa mesa = ownTable(session).orElse(null);
