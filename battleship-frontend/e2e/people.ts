@@ -40,6 +40,9 @@ export const marker = (page: Page) => page.locator(".battle-news");
 export const line = (page: Page) => page.locator(".battle-line");
 export const cell = (board: Page | Locator, name: string) => board.locator(`[data-cell="${name}"]`);
 
+/** The tab in view of the panel to come in. The other two stay on the page, hidden. */
+export const access = (page: Page) => page.getByRole("tabpanel");
+
 export async function enterAsGuest(page: Page, name: string, button = "Buscar rival") {
   await page.getByLabel("Nombre").fill(name);
   await page.getByRole("button", { name: button }).click();

@@ -1,4 +1,4 @@
-import { cell, enterAsGuest, expect, line, marker, ownFleet, placeAtRandom, rivalSea, shootAnywhere, test } from "./people";
+import { access, cell, enterAsGuest, expect, line, marker, ownFleet, placeAtRandom, rivalSea, shootAnywhere, test } from "./people";
 
 test("two people find each other, fight, play again and one leaves", async ({ join }) => {
   const alba = await join();
@@ -106,7 +106,7 @@ test("the menu of a phone leads to the entry and leaves nothing over it", async 
   await page.getByRole("button", { name: "Menú" }).tap();
   await page.getByRole("dialog").getByRole("link", { name: "Entrar" }).tap();
   await page.waitForURL(/\/login$/);
-  const user = page.getByRole("tabpanel").getByLabel("Usuario");
+  const user = access(page).getByLabel("Usuario");
   await user.tap();
   await expect(user).toBeFocused();
 });
@@ -121,9 +121,9 @@ test("a session the server does not know ends with a reason", async ({ join }) =
   await page.goto("/");
   await expect(page.getByText("Tu sesión terminó. Entra otra vez para seguir jugando.")).toBeVisible();
   await page.getByRole("tab", { name: "Entrar" }).click();
-  await page.getByLabel("Usuario").fill("nadie-con-este-nombre");
-  await page.getByLabel("Contraseña").fill("equivocada");
-  await page.getByRole("tabpanel").getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByLabel("Contraseña")).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByLabel("Contraseña")).toBeFocused();
+  await access(page).getByLabel("Usuario").fill("nadie-con-este-nombre");
+  await access(page).getByLabel("Contraseña").fill("equivocada");
+  await access(page).getByRole("button", { name: "Entrar" }).click();
+  await expect(access(page).getByLabel("Contraseña")).toHaveAttribute("aria-invalid", "true");
+  await expect(access(page).getByLabel("Contraseña")).toBeFocused();
 });

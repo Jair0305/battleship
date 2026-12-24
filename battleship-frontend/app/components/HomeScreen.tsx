@@ -1,21 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useOptimistic, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSessionUser } from "../hooks/useSessionUser";
 import { api, createGuest, errorText } from "../lib/api";
 import { storedSession } from "../lib/session";
-import { EntryScreen, type EntryTab } from "./EntryScreen";
+import { EntryScreen } from "./EntryScreen";
 import { Lobby } from "./Lobby";
 import { Page } from "./Page";
-import { Loading } from "./ui";
+import { Loading, type AccessTab } from "./ui";
 
 /** The entry until there is a session, and then the lobby. /login and /register are this page with another tab. */
-export function HomeScreen({ tab = "guest" }: { tab?: EntryTab }) {
+export function HomeScreen({ tab = "guest" }: { tab?: AccessTab }) {
   const router = useRouter();
   const session = useSessionUser();
   /** A guest looking for a rival goes from here straight to the table, without seeing the lobby. */
-  const [searching, setSearching] = useState(false);
+  const [searching, setSearching] = useOptimistic(false);
   /** Why a guest who did get in found no table. Only that session's lobby tells it. */
   const [problem, setProblem] = useState<{ token: string; text: string } | null>(null);
   const inside = session !== null && !searching;
@@ -44,7 +44,6 @@ export function HomeScreen({ tab = "guest" }: { tab?: EntryTab }) {
     } catch (error) {
       const token = storedSession()?.token;
       if (token) setProblem({ token, text: errorText(error) });
-      setSearching(false);
       throw error;
     }
   };
