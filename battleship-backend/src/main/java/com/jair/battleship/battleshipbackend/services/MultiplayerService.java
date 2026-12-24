@@ -5,6 +5,7 @@ import com.jair.battleship.battleshipbackend.models.entities.*;
 import com.jair.battleship.battleshipbackend.models.enums.EstadoPartida;
 import com.jair.battleship.battleshipbackend.models.enums.ResultadoParticipacion;
 import com.jair.battleship.battleshipbackend.repositories.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -14,14 +15,19 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+@Slf4j
 @Service
 public class MultiplayerService {
 
@@ -87,6 +93,10 @@ public class MultiplayerService {
     private SimpMessagingTemplate messagingTemplate;
     @Autowired
     private RecentTableChat recentChat;
+    @Autowired
+    private TransactionTemplate transactions;
+
+    private final ReentrantLock seatingLock = new ReentrantLock(true);
 
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
@@ -118,10 +128,55 @@ public class MultiplayerService {
     }
 
     @Scheduled(fixedDelay = 1000)
-    @Transactional
     public void processDueAutoActions() {
-        resolveReadyTimeoutsForAllTables();
-        resolveDueTimeoutsForAllActive();
+        forEachTable(mesaRepository.findIdsToSettle(ACTIVE_STATES, Instant.now()), this::settle);
+    }
+
+    /**
+     * Frees the seats of players who went away. A running match is left alone: its countdowns end it.
+     * The first round waits because nobody could show up while the server was down.
+     */
+    @Scheduled(fixedDelay = 10_000, initialDelay = 120_000)
+    public void releaseAbsentPlayers() {
+        Instant since = presentSince();
+        forEachTable(mesaRepository.findIdsWithAbsentPlayers(since), mesa -> {
+            List<Jugador> absent = seatedPlayers(mesa).stream()
+                    .filter(jugador -> !sesionRepository.existsByTokenAndLastSeenAtGreaterThanEqual(
+                            jugador.getSessionToken(), since))
+                    .toList();
+            if (absent.isEmpty() || activeMatch(mesa).isPresent()) {
+                return;
+            }
+            absent.forEach(jugador -> vacateSeat(mesa, jugador));
+            syncMesaState(mesa);
+            mesaRepository.save(mesa);
+            broadcastRoomAndTable(mesa);
+        });
+    }
+
+    /** One transaction per table: one that fails does not hold back the others. */
+    private void forEachTable(List<Long> mesaIds, Consumer<Mesa> action) {
+        for (Long mesaId : mesaIds) {
+            try {
+                transactions.executeWithoutResult(status ->
+                        mesaRepository.findByIdForUpdate(mesaId).ifPresent(action));
+            } catch (RuntimeException e) {
+                log.error("Could not update table {}", mesaId, e);
+            }
+        }
+    }
+
+    /**
+     * Runs changes that take seats one at a time. The lock is held until the transaction has been committed, so the
+     * next one sees the result; it must never be requested from inside a transaction.
+     */
+    private <T> T seating(Supplier<T> change) {
+        seatingLock.lock();
+        try {
+            return transactions.execute(status -> change.get());
+        } finally {
+            seatingLock.unlock();
+        }
     }
 
     @Transactional
@@ -166,8 +221,6 @@ public class MultiplayerService {
         if (token != null && !token.isBlank()) {
             requireSession(token);
         }
-        resolveReadyTimeoutsForAllTables();
-        resolveDueTimeoutsForAllActive();
         ensureDefaultTables();
         List<RoomSnapshot> rooms = salaRepository.findAll().stream()
                 .sorted(Comparator.comparing(Sala::getId))
@@ -184,8 +237,6 @@ public class MultiplayerService {
         if (token != null && !token.isBlank()) {
             requireSession(token);
         }
-        resolveReadyTimeoutsForAllTables();
-        resolveDueTimeoutsForAllActive();
         Sala sala = salaRepository.findById(salaId).orElseThrow(() -> notFound("Sala no encontrada"));
         ensureTableForRoom(sala);
         return roomSnapshot(sala, token);
@@ -211,8 +262,6 @@ public class MultiplayerService {
             requireSession(token);
         }
         Mesa mesa = lockMesa(mesaId);
-        resolveReadyTimeout(mesa);
-        resolveDueTimeouts(mesa);
         syncMesaState(mesa);
         mesa = mesaRepository.save(mesa);
         return tableSnapshot(mesa, token);
@@ -222,8 +271,6 @@ public class MultiplayerService {
     public TableSnapshot joinTable(Long mesaId, String token) {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
-        resolveReadyTimeout(mesa);
-        resolveDueTimeouts(mesa);
         mesa.getSpectatorSessionIds().add(session.getId());
         syncMesaState(mesa);
         mesa = mesaRepository.save(mesa);
@@ -235,8 +282,6 @@ public class MultiplayerService {
     public TableSnapshot leaveTable(Long mesaId, String token) {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
-        resolveReadyTimeout(mesa);
-        resolveDueTimeouts(mesa);
         if (seatOf(mesa, session) != null) {
             vacateSeat(mesa, seatedJugador(mesa, session));
         }
@@ -247,45 +292,63 @@ public class MultiplayerService {
         return tableSnapshot(mesa, token);
     }
 
-    @Transactional
     public TableSnapshot sit(Long mesaId, String seat, String token) {
-        SesionJugador session = requireSession(token);
-        Mesa mesa = lockMesa(mesaId);
-        resolveReadyTimeout(mesa);
-        resolveDueTimeouts(mesa);
-        if (seatOf(mesa, session) != null) {
-            throw conflict("Ya estas sentado en esta mesa");
-        }
-        if (activeMatch(mesa).isPresent()) {
-            throw conflict("No puedes sentarte mientras la partida esta activa");
-        }
-        Jugador jugador = getOrCreateJugador(session, mesa.getSala());
-        String normalized = normalizeSeat(seat);
-        if ("A".equals(normalized)) {
-            if (mesa.getSeatA() != null) {
-                throw conflict("El asiento A esta ocupado");
+        return seating(() -> {
+            SesionJugador session = requireSession(token);
+            String normalized = normalizeSeat(seat);
+            Mesa mesa = lockMesa(mesaId);
+            if (seatOf(mesa, session) != null) {
+                throw conflict("Ya estas sentado en esta mesa");
             }
+            if (activeMatch(mesa).isPresent()) {
+                throw conflict("No puedes sentarte mientras la partida esta activa");
+            }
+            if (("A".equals(normalized) ? mesa.getSeatA() : mesa.getSeatB()) != null) {
+                throw conflict("El asiento " + normalized + " esta ocupado");
+            }
+            leaveOtherSeats(session, mesaId);
+            takeSeat(mesa, session, normalized);
+            return tableSnapshot(mesa, token);
+        });
+    }
+
+    private void takeSeat(Mesa mesa, SesionJugador session, String seat) {
+        Jugador jugador = getOrCreateJugador(session, mesa.getSala());
+        if ("A".equals(seat)) {
             mesa.setSeatA(jugador);
         } else {
-            if (mesa.getSeatB() != null) {
-                throw conflict("El asiento B esta ocupado");
-            }
             mesa.setSeatB(jugador);
         }
         clearReadyState(mesa);
         mesa.getSpectatorSessionIds().add(session.getId());
         syncMesaState(mesa);
-        mesa = mesaRepository.save(mesa);
+        mesaRepository.save(mesa);
         broadcastRoomAndTable(mesa);
-        return tableSnapshot(mesa, token);
+    }
+
+    private void leaveOtherSeats(SesionJugador session, Long mesaId) {
+        for (Long otherId : mesaRepository.findIdsBySeatedToken(session.getToken())) {
+            if (otherId.equals(mesaId)) {
+                continue;
+            }
+            Mesa other = lockMesa(otherId);
+            if (seatOf(other, session) == null) {
+                continue;
+            }
+            if (activeMatch(other).isPresent()) {
+                throw conflict("Ya tienes una partida en curso en " + other.getNombre() + ".");
+            }
+            vacateSeat(other, seatedJugador(other, session));
+            syncMesaState(other);
+            mesaRepository.save(other);
+            broadcastRoomAndTable(other);
+        }
     }
 
     @Transactional
     public TableSnapshot stand(Long mesaId, String token) {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
-        resolveReadyTimeout(mesa);
-        resolveDueTimeouts(mesa);
         if (seatOf(mesa, session) == null) {
             throw forbidden("Solo un jugador sentado puede liberar su asiento");
         }
@@ -300,8 +363,6 @@ public class MultiplayerService {
     public TableSnapshot ready(Long mesaId, String token) {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
-        resolveReadyTimeout(mesa);
-        resolveDueTimeouts(mesa);
         if (mesa.getSeatA() == null || mesa.getSeatB() == null) {
             throw conflict("Se necesitan dos jugadores sentados");
         }
@@ -334,7 +395,6 @@ public class MultiplayerService {
     public TableSnapshot placeShips(Long mesaId, String token, ShipPlacementRequest request) {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
-        resolveDueTimeouts(mesa);
         Partida partida = shownPartida(mesa).orElseThrow(() -> conflict("No hay partida en preparacion"));
         if (partida.getEstado() != EstadoPartida.PLACING_SHIPS && partida.getEstado() != EstadoPartida.READY_TO_START) {
             throw conflict("No se pueden colocar barcos en el estado actual");
@@ -373,7 +433,6 @@ public class MultiplayerService {
     public ShotResult shoot(Long mesaId, String token, ShotRequest request) {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
-        resolveDueTimeouts(mesa);
         Partida partida = shownPartida(mesa).orElseThrow(() -> conflict("No hay partida activa"));
         if (partida.getEstado() != EstadoPartida.IN_PROGRESS) {
             throw conflict("La partida no esta en curso");
@@ -445,23 +504,9 @@ public class MultiplayerService {
                 sunkShip, automatic, reason, winnerId, partida.getTurnoActualJugadorId());
     }
 
-    private void resolveDueTimeoutsForAllActive() {
-        Set<Long> mesaIds = partidaRepository.findByEstadoIn(ACTIVE_STATES).stream()
-                .map(Partida::getMesa)
-                .filter(Objects::nonNull)
-                .map(Mesa::getId)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-        for (Long mesaId : mesaIds) {
-            mesaRepository.findByIdForUpdate(mesaId).ifPresent(this::resolveDueTimeouts);
-        }
-    }
-
-    private void resolveReadyTimeoutsForAllTables() {
-        Instant now = Instant.now();
-        List<Mesa> dueTables = mesaRepository.findByReadyDeadlineAtBefore(now);
-        for (Mesa dueTable : dueTables) {
-            mesaRepository.findByIdForUpdate(dueTable.getId()).ifPresent(this::resolveReadyTimeout);
-        }
+    private void settle(Mesa mesa) {
+        resolveReadyTimeout(mesa);
+        resolveDueTimeouts(mesa);
     }
 
     private boolean resolveReadyTimeout(Mesa mesa) {
@@ -714,7 +759,6 @@ public class MultiplayerService {
     public TableSnapshot resign(Long mesaId, String token) {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
-        resolveDueTimeouts(mesa);
         Partida partida = activeMatch(mesa).orElseThrow(() -> conflict("No hay partida activa para abandonar"));
         forfeit(mesa, partida, seatedJugador(mesa, session));
         mesa = mesaRepository.save(mesa);
@@ -726,7 +770,6 @@ public class MultiplayerService {
     public TableSnapshot rematch(Long mesaId, String token) {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
-        resolveDueTimeouts(mesa);
         Partida current = shownPartida(mesa).orElseThrow(() -> conflict("No hay partida para revancha"));
         if (!FINISHED_STATES.contains(current.getEstado())) {
             throw conflict("La revancha solo esta disponible al terminar");
@@ -1292,8 +1335,11 @@ public class MultiplayerService {
         return sesionRepository.findByToken(token).orElse(null);
     }
 
+    /** The table, reserved for this transaction and with every countdown that already ran out settled. */
     private Mesa lockMesa(Long mesaId) {
-        return mesaRepository.findByIdForUpdate(mesaId).orElseThrow(() -> notFound("Mesa no encontrada"));
+        Mesa mesa = mesaRepository.findByIdForUpdate(mesaId).orElseThrow(() -> notFound("Mesa no encontrada"));
+        settle(mesa);
+        return mesa;
     }
 
     private Optional<Partida> activeMatch(Mesa mesa) {

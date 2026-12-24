@@ -1,6 +1,7 @@
 package com.jair.battleship.battleshipbackend.repositories;
 
 import com.jair.battleship.battleshipbackend.models.entities.Mesa;
+import com.jair.battleship.battleshipbackend.models.enums.EstadoPartida;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -19,7 +20,39 @@ public interface MesaRepository extends JpaRepository<Mesa, Long> {
     @Query("select m from Mesa m where m.id = :id")
     Optional<Mesa> findByIdForUpdate(@Param("id") Long id);
 
-    List<Mesa> findByReadyDeadlineAtBefore(Instant deadline);
+    /** Tables where this session has a seat, oldest first. */
+    @Query("""
+            select m.id from Mesa m
+            left join m.seatA a
+            left join m.seatB b
+            where a.sessionToken = :token or b.sessionToken = :token
+            order by m.id
+            """)
+    List<Long> findIdsBySeatedToken(@Param("token") String token);
+
+    /** Tables with a seat taken by somebody who has not been seen since then. */
+    @Query("""
+            select distinct m.id from Mesa m, Jugador seated
+            where (m.seatA = seated or m.seatB = seated)
+              and not exists (
+                select s.id from SesionJugador s
+                where s.token = seated.sessionToken and s.lastSeenAt >= :since)
+            order by m.id
+            """)
+    List<Long> findIdsWithAbsentPlayers(@Param("since") Instant since);
+
+    /** Tables where a countdown ran out, or with a match that lost a player. */
+    @Query("""
+            select distinct m.id from Mesa m
+            left join Partida p on p.mesa = m and p.estado in :active
+            where m.readyDeadlineAt <= :now
+               or (p.id is not null and (
+                    m.seatA is null or m.seatB is null
+                    or p.turnDeadlineAt <= :now
+                    or (p.turnDeadlineAt is null and (p.placementDeadlineAt is null or p.placementDeadlineAt <= :now))))
+            order by m.id
+            """)
+    List<Long> findIdsToSettle(@Param("active") Collection<EstadoPartida> active, @Param("now") Instant now);
 
     /** People watching these tables: seen recently and not seated anywhere. Tables without any are left out. */
     @Query("""

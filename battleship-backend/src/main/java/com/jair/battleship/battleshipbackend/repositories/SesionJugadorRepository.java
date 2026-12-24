@@ -14,6 +14,8 @@ import java.util.Optional;
 public interface SesionJugadorRepository extends JpaRepository<SesionJugador, Long> {
     Optional<SesionJugador> findByToken(String token);
 
+    boolean existsByTokenAndLastSeenAtGreaterThanEqual(String token, Instant since);
+
     /** Most recent first. An account counts once, by its latest session; every guest is somebody else. */
     @Query("""
             select s from SesionJugador s
