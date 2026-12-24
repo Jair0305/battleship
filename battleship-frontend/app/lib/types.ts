@@ -52,6 +52,12 @@ export type SpectatorMatchView = {
   history: ShotSnapshot[]
 }
 
+export type MatchParticipant = {
+  seat: 'A' | 'B'
+  jugadorId: number
+  displayName: string
+}
+
 export type TableSnapshot = {
   id: number
   salaId: number
@@ -75,6 +81,8 @@ export type TableSnapshot = {
   rematchB: boolean
   privateView: PrivateMatchView | null
   spectatorView: SpectatorMatchView | null
+  /** Who plays or played this match, even if they already left. */
+  participants?: MatchParticipant[]
 }
 
 export type RoomSnapshot = {
@@ -114,6 +122,22 @@ export type ShotResult = {
   nextTurnJugadorId: number | null
 }
 
+export type RankingEntry = {
+  rank: number
+  jugadorId: number
+  nombre: string
+  puntos: number
+  gamesPlayed: number
+  wins: number
+  losses: number
+}
+
+/** What one match did to the rating of a player. */
+export type RatingChange = {
+  puntosBase: number
+  total: number
+}
+
 export type ChatMessage = {
   sender: string
   content: string
@@ -130,10 +154,6 @@ export type GameState =
   | 'FINISHED'
   | 'ABANDONED'
   | 'CANCELLED'
-  | 'CREADA'
-  | 'EN_CURSO'
-  | 'FINALIZADA'
-  | 'CANCELADA'
 
 export type Orientation = 'H' | 'V'
 export type ShipKey =
