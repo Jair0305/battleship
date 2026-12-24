@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { BattleLine } from "../../lib/battle";
 import type { FleetShip } from "../../lib/fleet";
 import type { CellShot } from "../../lib/types";
-import { cn } from "../nightly/primitives";
+import { GameButton, cn } from "../nightly/primitives";
 import { SeaBoard } from "./Board";
 import { Countdown } from "./Countdown";
 import { FleetBars } from "./FleetBars";
@@ -34,10 +34,12 @@ export function BattleView({
   rival,
   own,
   status,
-  turns,
+  stages,
+  results,
   line,
   problem,
-  actions,
+  tools,
+  moves,
   chat,
   history,
   pending,
@@ -48,12 +50,16 @@ export function BattleView({
   rival: Sea;
   own: Sea;
   status: BattleStatus;
-  /** Every text the turn can show. Their room is kept, so changing turns moves nothing. */
-  turns: string[];
+  /** Every text the marker can show while playing and at the end. Their room is kept, so nothing moves. */
+  stages: string[];
+  results: string[];
   line: BattleLine;
   /** Why the last action failed. Takes the place of the line. */
   problem?: string | null;
-  actions: ReactNode;
+  /** Buttons that open something. They keep their place from the start to the end of the match. */
+  tools: ReactNode;
+  /** Giving up or, once the match is over, what comes next. */
+  moves: ReactNode;
   /** Below everything else: under the rival's sea and under your fleet. */
   chat?: ReactNode;
   history?: ReactNode;
@@ -66,8 +72,8 @@ export function BattleView({
       <div className="battle-head">
         <SeaName sea={rival} spec={spec} />
         <div className="battle-status">
-          <Room top="0:00" texts={turns} />
-          <Room top="Perdiste" texts={[status.kind === "result" ? status.detail : "100 tiros"]} />
+          <Room top="0:00" texts={stages} />
+          <Room top="Perdiste" texts={status.kind === "result" ? [...results, status.detail] : results} />
           <div className="battle-face">
             {status.kind === "turn" && status.until !== null && (
               <Countdown until={status.until} className="battle-big" announce={status.mine} />
@@ -103,13 +109,39 @@ export function BattleView({
             </>
           )}
         </p>
-        <div className="battle-actions">{actions}</div>
+        <div className="battle-actions">
+          <div className="battle-tools">{tools}</div>
+          <div className="battle-moves">{moves}</div>
+        </div>
       </div>
       <div className="battle-extra">
         <div className="min-w-0">{chat}</div>
         <div className="battle-history">{history}</div>
       </div>
     </div>
+  );
+}
+
+/** Opens or closes a panel below the boards. On a phone it opens out of sight, so the page goes to it. */
+export function BattleTool({ panel, open, onToggle, children }: {
+  /** Id of the panel. */
+  panel: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <GameButton
+      variant="ghost"
+      aria-expanded={open}
+      aria-controls={panel}
+      onClick={() => {
+        onToggle();
+        if (!open) requestAnimationFrame(() => document.getElementById(panel)?.scrollIntoView({ block: "nearest" }));
+      }}
+    >
+      {children}
+    </GameButton>
   );
 }
 

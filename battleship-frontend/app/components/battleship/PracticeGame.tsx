@@ -15,7 +15,7 @@ import {
 import { addPracticeResult, usePracticeRecord } from "../../lib/practiceRecord";
 import { FLEET, type ShipPlacement } from "../../lib/types";
 import { GameButton } from "../nightly/primitives";
-import { BattleView, type BattleStatus } from "./BattleView";
+import { BattleTool, BattleView, type BattleStatus } from "./BattleView";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FleetPlacement } from "./FleetPlacement";
 import { ShotHistory } from "./ShotHistory";
@@ -146,25 +146,20 @@ function PracticeBattle({
         rival={{ title: "Mar de la CPU", short: "CPU", ships: rivalCells, shots: match.sent, last: lastOf("player") }}
         own={{ title: "Tu flota", short: "Tu flota", ships: ownCells, shots: match.received, last: lastOf("cpu") }}
         status={status}
-        turns={TURNS}
+        stages={TURNS}
+        results={["100 tiros"]}
         line={match.resigned ? { news: "Te rendiste." } : shots.length
           ? describeShot(shots[shots.length - 1])
           : { news: "Empiezas tú.", next: "Toca una casilla del mar de la CPU." }}
         onShoot={mine && !winner ? (cell) => advance(playerShot(match, cell)) : undefined}
-        history={<div id="historial" hidden={!showHistory}><ShotHistory shots={shots} /></div>}
-        actions={(
+        history={showHistory && <div id="historial"><ShotHistory shots={shots} /></div>}
+        tools={<BattleTool panel="historial" open={showHistory} onToggle={() => setShowHistory(!showHistory)}>Historial</BattleTool>}
+        moves={winner ? (
           <>
-            <GameButton variant="ghost" aria-expanded={showHistory} aria-controls="historial" onClick={() => setShowHistory(!showHistory)}>
-              Historial
-            </GameButton>
-            {winner ? (
-              <>
-                <GameButton variant="secondary" onClick={onLevels}>Cambiar nivel</GameButton>
-                <GameButton onClick={onAgain}>Otra partida</GameButton>
-              </>
-            ) : <GameButton variant="danger" onClick={() => setAsking(true)}>Rendirse</GameButton>}
+            <GameButton variant="secondary" onClick={onLevels}>Cambiar nivel</GameButton>
+            <GameButton onClick={onAgain}>Otra partida</GameButton>
           </>
-        )}
+        ) : <GameButton variant="danger" onClick={() => setAsking(true)}>Rendirse</GameButton>}
       />
 
       {asking && !winner && (

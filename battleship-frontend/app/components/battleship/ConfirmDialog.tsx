@@ -35,7 +35,7 @@ export function ConfirmDialog({
       ref={dialog}
       aria-labelledby={titleId}
       aria-describedby={bodyId}
-      className="nightly-dialog nightly-frame-strong rounded-night text-night-text"
+      className="nightly-dialog nightly-frame-strong !m-auto rounded-night text-night-text"
       onCancel={(event) => {
         event.preventDefault();
         onClose();

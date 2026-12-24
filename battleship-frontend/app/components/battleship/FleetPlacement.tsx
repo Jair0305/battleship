@@ -20,7 +20,7 @@ const LAST_CALL_MS = 1500;
 
 /** Placing the fleet, at a table and in practice. */
 export function FleetPlacement({
-  spec,
+  spec: firstSpec,
   initial,
   until = null,
   busy = false,
@@ -40,10 +40,11 @@ export function FleetPlacement({
   aside?: ReactNode;
   onConfirm: (fleet: ShipPlacement[], completed: boolean) => void;
 }) {
-  const [state, dispatch] = useReducer(placementReducer, undefined, () => startPlacement(spec, initial));
+  const [state, dispatch] = useReducer(placementReducer, undefined, () => startPlacement(firstSpec, initial));
   const send = (action: PlacementAction) => { if (!busy) dispatch(action); };
+  // Every update of the table brings its own copy of the ships. These are the ones being placed.
+  const { spec, held } = state;
   const missing = missingShips(state);
-  const held = state.held;
   const reason = placementPreview(state)?.message;
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
