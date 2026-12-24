@@ -21,8 +21,8 @@ const config: Config = {
     },
   },
   plugins: [
-    // Room for the two boards side by side. The same condition is in app/styles/game.css.
-    plugin(({ addVariant }) => addVariant("wide", "@media (min-width: 900px), (min-width: 640px) and (orientation: landscape)")),
+    // Room for the two boards side by side with cells of 28 px. The same condition is in app/styles/game.css.
+    plugin(({ addVariant }) => addVariant("wide", "@media (min-width: 900px), (min-width: 800px) and (orientation: landscape)")),
   ],
 };
 

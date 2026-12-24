@@ -260,6 +260,7 @@
   --slack: 0.5px; /* the browser measures 48 px as 47.99, and rounding would take a whole step off */
   --cell: var(--exact);
   --cell-own: var(--exact-own);
+  --bar: var(--exact-bar);
   display: grid;
   margin-inline: auto;
 }
@@ -268,6 +269,7 @@
   .battle {
     --cell: round(down, var(--exact), 1px);
     --cell-own: round(down, var(--exact-own), 1px);
+    --bar: round(down, var(--exact-bar), 1px);
   }
 }
 
@@ -316,19 +318,22 @@
 }
 
 /*
- * On a phone, from top to bottom: the marker, the rival's sea across, and your fleet, small, beside the last move.
+ * On a phone, and with the zoom of the browser at 200 %, from top to bottom: the marker, the rival's sea across, and
+ * your fleet, small, beside the last move.
  * On a short screen your fleet gives way first and then the sea, so that both and the last move are in view. Below
  * 30 px a finger misses the cells: there the page scrolls. The height is the one left when the bars of the browser
  * show (svh); with any other, the boards would change size while scrolling.
  */
-@media (max-width: 639.98px), (max-width: 899.98px) and (orientation: portrait) {
+@media (max-width: 799.98px), (max-width: 899.98px) and (orientation: portrait) {
   .battle {
     --axis: 18px;
     --axis-top: 16px;
     --axis-top-own: 14px;
     --clock: 144px; /* the result in one line: "47 tiros, +18 de rating" */
     --marker: 66px;
-    --bar: 6px;
+    --width: calc(var(--axis) + 10 * var(--cell));
+    /* The ships left take two rows beside the clock, also when a short window makes the boards narrow. */
+    --exact-bar: clamp(5px, ((var(--width) - var(--clock)) / 2 - var(--gap) - 6 * var(--bar-gap)) / 10, 6px);
     --rest: 172px; /* header, marker and both axes */
     --own-least: 14px;
     --exact: min(48px, (100cqi - var(--axis) + var(--slack)) / 10, max(30px, (100svh - var(--rest) - 10 * var(--own-least)) / 10));
@@ -343,7 +348,7 @@
       "chat chat"
       "history history";
     column-gap: calc(var(--gap) * 1.5);
-    width: calc(var(--axis) + 10 * var(--cell));
+    width: var(--width);
   }
 
   /* The marker never changes its height: the boards stay where they are from the first turn to the result. */
@@ -400,8 +405,10 @@
 
   /* Whoever watches has no board to touch, and both matter the same: one over the other, each under its name. */
   .battle[data-view="watch"] {
+    --exact-bar: 6px;
+    --least: 18px;
     --rest: 326px; /* header, marker, names, axes, the last move and the tools */
-    --exact: min(48px, (100cqi - var(--axis) + var(--slack)) / 10, max(18px, (100svh - var(--rest)) / 20));
+    --exact: min(48px, (100cqi - var(--axis) + var(--slack)) / 10, max(var(--least), (100svh - var(--rest)) / 20));
     --exact-own: var(--cell);
     --axis-top-own: 16px;
     grid-template-columns: minmax(0, 1fr);
@@ -427,7 +434,7 @@
   .battle[data-view="watch"] .battle-rival,
   .battle[data-view="watch"] .battle-own {
     justify-self: center;
-    width: calc(var(--axis) + 10 * var(--cell));
+    width: var(--width);
   }
 
   .battle[data-view="watch"] .battle-status {
@@ -463,10 +470,16 @@
   }
 }
 
+/* On its side the window never has room for both seas at once: each one is as large as for whoever plays. */
+@media (max-width: 799.98px) and (orientation: landscape) {
+  .battle[data-view="watch"] {
+    --least: 30px;
+  }
+}
+
 @media (max-width: 359px) {
   .battle {
     --clock: 112px;
-    --bar: 5px;
   }
 
   .battle-status img {
@@ -476,14 +489,14 @@
 
 /*
  * On a wide window: the rival's sea at the left, your fleet at the right and the marker between them. At 48 px a cell
- * the match is as wide as the page.
+ * the match is as wide as the page. Below 800 px the cells of two boards would be too small to hit.
  */
-@media (min-width: 900px), (min-width: 640px) and (orientation: landscape) {
+@media (min-width: 900px), (min-width: 800px) and (orientation: landscape) {
   .battle {
     --axis: 20px;
     --axis-top: 20px;
     --clock: 152px;
-    --bar: calc(var(--cell) * 0.23);
+    --exact-bar: calc(var(--cell) * 0.23);
     --rest: 240px;
     --exact: min(48px, (100cqi - 2 * var(--axis) - var(--clock) + var(--slack)) / 20, max(28px, (100svh - var(--rest)) / 10));
     --exact-own: var(--cell);
@@ -544,10 +557,9 @@
 
 /* With a mouse, whole multiples of 4 px: the screens of Windows at 125 % and 150 % keep the lines sharp. */
 @supports (width: round(down, 1px, 1px)) {
-  @media (min-width: 900px) and (pointer: fine), (min-width: 640px) and (orientation: landscape) and (pointer: fine) {
+  @media (min-width: 900px) and (pointer: fine), (min-width: 800px) and (orientation: landscape) and (pointer: fine) {
     .battle {
       --cell: round(down, var(--exact), 4px);
-      --bar: round(down, var(--cell) * 0.23, 1px);
     }
   }
 }
@@ -563,7 +575,8 @@
   --row: 44px;
   --row-pad: 8px;
   --slack: 0.5px;
-  --exact: min(48px, (100cqi - var(--axis) + var(--slack)) / 10);
+  --rest: 128px; /* header, title and axis: on a short window the whole board is still in view */
+  --exact: min(48px, (100cqi - var(--axis) + var(--slack)) / 10, max(30px, (100svh - var(--rest)) / 10));
   --cell: var(--exact);
   display: grid;
   gap: var(--gap);
@@ -604,6 +617,11 @@
   padding-inline: var(--row-pad);
 }
 
+.placement-chat {
+  grid-column: 1 / -1;
+  margin-top: calc(var(--gap) * 5);
+}
+
 /* Two lines, so the button below stays still while the message changes. */
 .placement-hint {
   min-height: calc(2 * var(--leading-body) * var(--text-small));
@@ -616,7 +634,7 @@
   }
 }
 
-@media (min-width: 900px), (min-width: 640px) and (orientation: landscape) {
+@media (min-width: 900px), (min-width: 800px) and (orientation: landscape) {
   .placement {
     --axis: 20px;
     --axis-top: 20px;
@@ -648,7 +666,7 @@
 }
 
 @supports (width: round(down, 1px, 1px)) {
-  @media (min-width: 900px) and (pointer: fine), (min-width: 640px) and (orientation: landscape) and (pointer: fine) {
+  @media (min-width: 900px) and (pointer: fine), (min-width: 800px) and (orientation: landscape) and (pointer: fine) {
     .placement {
       --cell: round(down, var(--exact), 4px);
     }

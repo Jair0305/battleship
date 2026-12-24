@@ -152,6 +152,7 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
               <Button variant="danger" size="sm" onClick={() => setAsking(true)}>Rendirse</Button>
             </>
           )}
+          chat={<Section title="Chat"><TableChat chat={chat} /></Section>}
           onConfirm={(fleet, byTime) => {
             if (byTime) setCompleted(partidaId);
             void game.run("ships", () => api.ships(table.id, fleet));
@@ -169,7 +170,6 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
         />
       )}
 
-      {placing && <Section title="Chat" className="mt-12"><TableChat chat={chat} /></Section>}
 
       <ConfirmDialog
         open={asking && playing && privateView !== null}

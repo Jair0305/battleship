@@ -27,6 +27,7 @@ export function FleetPlacement({
   problem,
   confirm = "Confirmar flota",
   aside,
+  chat,
   onConfirm,
 }: {
   spec: FleetShip[];
@@ -38,6 +39,8 @@ export function FleetPlacement({
   confirm?: string;
   /** Other ways out of this screen, after a few words about the match. */
   aside?: ReactNode;
+  /** Below everything else, as wide as the board where there is nothing beside it. */
+  chat?: ReactNode;
   onConfirm: (fleet: ShipPlacement[], completed: boolean) => void;
 }) {
   const [state, dispatch] = useReducer(placementReducer, undefined, () => startPlacement(firstSpec, initial));
@@ -138,6 +141,7 @@ export function FleetPlacement({
         </Button>
         {aside && <div className="flex min-w-0 items-center justify-between gap-4">{aside}</div>}
       </div>
+      {chat && <div className="placement-chat">{chat}</div>}
     </section>
   );
 }
