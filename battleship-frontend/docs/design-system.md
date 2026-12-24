@@ -1,8 +1,10 @@
 # Sistema visual de NightlyGames
 
-Lo comparten Buscaminas y Battleship. Estos archivos son iguales byte a byte en los dos repos: `app/styles/nightly.css`, `tailwind.nightly.ts`, `app/components/ui/`, `public/brand/`, `scripts/` y este documento. Lo de un solo juego, como los números, los barcos o el agua, va en `app/styles/game.css` y en los componentes de ese juego.
+Lo comparten Buscaminas y Battleship. Estos archivos son iguales byte a byte en los dos repos: `app/styles/nightly.css`, `tailwind.nightly.ts`, `app/components/ui/`, `app/sistema/`, `e2e/sistema.spec.ts`, `public/brand/`, `scripts/` y este documento. Lo de un solo juego, como los números, los barcos o el agua, va en `app/styles/game.css` y en los componentes de ese juego.
 
 La idea: **el cuadro del logo es la casilla**. Lo que parece cuadro se puede tocar; lo abierto es piso plano. La interfaz es blanco, negro y gris. El color solo informa del juego.
+
+Para ver todas las piezas en todos sus estados, abre `/sistema` en el servidor de desarrollo. En producción esa página no existe.
 
 ## Conectarlo
 
@@ -36,12 +38,15 @@ Todo se importa de `app/components/ui`.
 |---|---|---|
 | Hacer algo | `Button` | Un solo `primary` por zona |
 | Ir a otra página | `ButtonLink` | Si no cambia la dirección, es un `Button` |
+| Un enlace en un párrafo o junto a un título | `TextLink` | "Ver completa", "Volver a la mesa" |
 | Un botón de solo icono | `IconButton` | `aria-label` obligatorio |
-| Pedir un dato | `Field` con `TextInput` o `Select` | La etiqueta siempre se ve |
-| Elegir uno de 2 a 4 valores | `Segmented` | Con más valores, `Select` |
+| Pedir un dato | `Field` con `TextInput`, `Select` o `Segmented` | La etiqueta siempre se ve |
+| Elegir uno de 2 a 4 valores | `Segmented`, suelto o en un `Field` | Con más valores, `Select` |
 | Cambiar de panel en la misma página | `SegmentedTabs` | Si cada opción tiene su dirección, usa enlaces |
 | Elegir modo o llenar un formulario | `Card` | Una sección normal no lleva tarjeta |
-| Mesas, clasificación, historial | `List` y `ListRow` | Los nombres parten renglón, no se cortan |
+| Un título y lo suyo | `Section` | Sin caja, sin línea y sin antetítulo |
+| Filas con su detalle o su botón | `List` y `ListRow` | Mesas, historial, los mejores del lobby |
+| Cifras que se comparan por columna | `Table` | La clasificación completa y las marcas |
 | Confirmar o pedir algo aparte | `Dialog` | Siempre montado; cambia `open` |
 | Un error o un dato junto a su causa | `Notice` | Siempre montado; cambia su texto |
 | Confirmar algo que ya pasó | `toast()` | Nunca para un error que hay que atender |
@@ -54,17 +59,20 @@ Todo se importa de `app/components/ui`.
 
 ## Ejemplos
 
-### Botones
+### Botones y enlaces
 
 ```tsx
 <Button variant="primary" pending={creating} onClick={create}>Crear mesa</Button>
 <ButtonLink href="/solo" size="lg">Jugar</ButtonLink>
 <IconButton aria-label="Cerrar"><CloseIcon /></IconButton>
+<p>Si es tu primera vez, empieza por el <TextLink href="/tutorial">tutorial</TextLink>.</p>
 ```
 
+- **Al migrar:** en las piezas viejas, el botón sin `variant` era el principal. Aquí es el secundario. Ponle `variant="primary"` al principal de cada zona.
 - `primary` es lo principal; `secondary`, lo demás y el valor por defecto; `ghost`, el apoyo en una barra ("Repetir", "Salir"); `danger`, lo que no se puede deshacer ("Rendirse").
 - `sm` va en barras y listas, `md` es el normal y `lg` va en tarjetas de modo y formularios. `wide` ocupa todo el ancho.
 - Para esperar usa `pending`, no `disabled`: la caja mide lo mismo, el foco se queda y el segundo clic no cuenta. La etiqueta no cambia. Si la respuesta llega antes de 120 ms, el giro ni asoma.
+- `TextLink` toma el tamaño del texto que lo rodea. Suelto crece a 44 px de alto en táctil; dentro de un párrafo se queda como texto.
 
 ### Campos
 
@@ -73,35 +81,68 @@ Todo se importa de `app/components/ui`.
   <TextInput name="table" maxLength={40} />
 </Field>
 
+<Field label="Quién puede jugarlo" help={chosen.note}>
+  <Segmented options={VISIBILITY} value={chosen.value} onValueChange={setVisibility} />
+</Field>
+
 <Select size="sm" aria-label="Dificultad" value={level} onChange={event => setLevel(event.target.value)}>
   <option value="9">Principiante, 9×9</option>
 </Select>
 ```
 
-`Field` une la etiqueta, la ayuda y el error con el control. Suelto, un control necesita `aria-label`.
+`Field` une la etiqueta, la ayuda y el error con el control. Una ayuda que cambia con lo elegido, como la segunda, se anuncia sola. Suelto, un `TextInput` o un `Select` necesita `aria-label`, y un `Segmented`, `label`.
 
 ### Elegir
 
 ```tsx
 <Segmented label="Al tocar una casilla" value={tool} onValueChange={setTool}
-  options={[{ value: "open", label: "Abrir" }, { value: "flag", label: "Marcar" }]} />
+  options={[{ value: "open", label: "Abrir" }, { value: "flag", label: "Marcar", disabled: opening }]} />
 
 <SegmentedTabs label="Cómo entrar" value={tab} onValueChange={setTab}
   tabs={[{ value: "guest", label: "Invitado", panel: <Guest /> }, { value: "login", label: "Entrar", panel: <Login /> }]} />
 ```
 
-### Listas y tarjetas
+En `Segmented`, `disabled` deshabilita todo el grupo; en una opción, solo esa.
+
+### Secciones, listas y tablas
 
 ```tsx
-<h2 className="text-title-sm">Mesas</h2>
-<List className="mt-2">
-  <ListRow title="bruno espera rival" detail="Territorio, 16×16" action={<Button size="sm">Entrar</Button>} />
-</List>
+<div className="grid gap-section">
+  <Section title="Mesas">
+    <List>
+      <ListRow title="bruno espera rival" detail="Territorio, 16×16" action={<Button size="sm">Entrar</Button>} />
+    </List>
+  </Section>
+  <Section title="Los mejores" action={<TextLink href="/clasificacion">Ver completa</TextLink>}>
+    <List ordered>
+      <ListRow lead={1} title="diego" action={<span className="font-semibold tabular-nums">1342</span>} />
+      <ListRow lead={2} title="alba" own action={<span className="font-semibold tabular-nums">1216</span>} />
+    </List>
+  </Section>
+</div>
+```
 
-<List ordered>
-  <ListRow lead={1} title="diego" action={<span className="font-semibold tabular-nums">1342</span>} />
-</List>
+```tsx
+const COLUMNS: TableColumn<Mark>[] = [
+  { label: "Lugar", kind: "place", value: mark => mark.place },
+  { label: "Nombre", kind: "name", value: mark => mark.player },
+  { label: "Tiempo", strong: true, value: mark => mark.time },
+  { label: "Minas", wideOnly: true, value: mark => mark.mines },
+];
 
+<Section size="lg" title="Mejores marcas">
+  <Table columns={COLUMNS} rows={marks} rowKey={mark => mark.id} isOwn={mark => mark.player === me} />
+</Section>
+```
+
+- El título de `Section` mide 20, o 24 con `size="lg"` si es la única de la página. `level` cambia el nivel del encabezado, que es 2.
+- El aire entre secciones lo pone quien las contiene, con `gap-section`, también si van lado a lado. Lo que va bajo un título empieza a ras: `List`, `Table` y `Empty` no traen aire propio.
+- `own` en `ListRow` e `isOwn` en `Table` marcan la fila de quien mira: su nombre en seminegrita con "(tú)" al lado, y `aria-current`.
+- En una `Table`, las cifras van a la derecha y el nombre crece y parte renglón. A 320 px caben cinco columnas cortas. Si una sobra en móvil, `wideOnly` la esconde ahí.
+
+### Vacíos, esperas y tarjetas
+
+```tsx
 <Loading label="Cargando mesas" />
 <Empty action={<Button>Crear mesa</Button>}>Nadie espera rival. Crea una mesa y te avisamos cuando llegue alguien.</Empty>
 
@@ -111,7 +152,7 @@ Todo se importa de `app/components/ui`.
 </Card>
 ```
 
-### Diálogo
+### Diálogos
 
 ```tsx
 <Dialog open={open} onClose={() => setOpen(false)} title="Rendirse" closeOnOutsideClick={false} locked={leaving}
@@ -121,11 +162,16 @@ Todo se importa de `app/components/ui`.
     <Button variant="danger" pending={leaving} onClick={resign}>Rendirse</Button>
   </>}
 />
+
+<Dialog open={open} onClose={close} title="Crear mesa" closeOnOutsideClick={false} locked={sending} initialFocus={first}>
+  {open && <TableForm first={first} sending={sending} onSend={send} />}
+</Dialog>
 ```
 
+- **`Dialog` se queda montado, y con él lo que lleve dentro.** Si tiene campos, dibújalos solo mientras está abierto, como en el segundo ejemplo: así cada vez empieza limpio. El formulario lleva su propio botón de enviar.
 - `description` es lo que hay que saber antes de decidir, y un lector de pantalla lo lee al abrir. Los campos y todo lo demás van como contenido.
 - `closeOnOutsideClick={false}` si confirma algo o tiene campos. `locked` mientras se envía. `initialFocus` si lo primero es escribir.
-- El foco vuelve al botón que lo abrió. Si ese botón ya no está, llévalo tú al resultado.
+- El foco vuelve al botón que lo abrió. Si ese botón desapareció al cerrar, va a la `Section` donde estaba. Si desaparece después, cuando responde el servidor, llévalo tú al resultado.
 - Dentro de un diálogo los avisos van con `Notice`: `toast()` queda detrás.
 
 ### Avisos
@@ -208,7 +254,7 @@ El producto usa estos nombres, nunca un color o una medida sueltos. Uno nuevo se
 
 - Los títulos ya traen peso, interlineado y tracking. Pesos: 400, `font-medium` y `font-semibold`; nunca más. Toda cifra que cambia lleva `tabular-nums`.
 - Espacios: 1, 2, 3, 4, 6, 8, 12, 16 y 24 de Tailwind, que son de 4 a 96 px.
-- Medidas con nombre: `w-page`, `px-gutter`, `p-card`, `h-header`, `h-control`, `h-field`, `rounded-control`, `rounded-card`, `z-header`, `z-toast`, `duration-fast`.
+- Medidas con nombre: `w-page`, `px-gutter`, `p-card`, `gap-section`, `h-header`, `h-control`, `h-field`, `rounded-control`, `rounded-card`, `z-header`, `z-toast`, `duration-fast`.
 - `can-hover:` solo actúa con ratón, `pressed:` al presionar y `touch:` en pantallas táctiles. Las dos primeras ignoran lo deshabilitado.
 
 ## Marca
@@ -225,7 +271,6 @@ El producto usa estos nombres, nunca un color o una medida sueltos. Uno nuevo se
 - Sin signos de exclamación, emojis, punto medio, raya larga ni flechas de adorno. En medidas sí va ×: 16×16.
 - Una palabra por concepto: Buscaminas, Duelos, Un jugador, Práctica, Clasificación, mesa, partida, casilla, mina, marcar, abrir, rendirse, revancha, rating, CPU.
 - Fuera los antetítulos, los subtítulos que repiten el título y los iconos que solo decoran.
-- Un enlace dentro de un párrafo va subrayado: `underline underline-offset-4`.
 
 ## Comprobar y cambiar
 
@@ -237,8 +282,16 @@ node scripts/check-system.mjs --root .
 
 Señala colores y medidas sueltos, controles nativos donde ya hay pieza y lo que está prohibido: mayúsculas por CSS, letra monoespaciada, punto medio, raya larga, signos de exclamación, emojis, degradados, sombras y el amarillo de la marca. La única excepción esperada es el `<button>` de cada casilla.
 
+```
+npx playwright test e2e/sistema.spec.ts
+```
+
+Con el servidor de desarrollo arriba, comprueba en `/sistema` lo que hace cada pieza: foco, teclado, espera, errores, avisos y 320 px de ancho. Tarda menos de un minuto. Si cambias lo que hace una pieza, cambia ahí su prueba. Si le agregas un estado, ponlo en `app/sistema/Sample.tsx`.
+
 Para cambiar un archivo compartido, haz el mismo cambio en los dos repos y anota su huella en cada uno:
 
 ```
 node scripts/check-system.mjs --root . --rehash app/components/ui/Button.tsx --note "por qué cambió"
 ```
+
+Uno nuevo necesita antes su renglón en `scripts/ui-drift.tsv`: ruta, `shared`, la huella vacía y una nota. `--hash-stock` llena la huella.
