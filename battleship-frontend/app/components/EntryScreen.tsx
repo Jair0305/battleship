@@ -86,7 +86,7 @@ export function EntryScreen({
   });
 
   return (
-    <section className="entry">
+    <main className="entry px-gutter py-6">
       <div className="min-w-0">
         <h1 className="font-display text-4xl uppercase leading-none sm:text-5xl lg:text-6xl">Battleship</h1>
         <p className="mt-3 min-h-12 max-w-xl leading-6 text-night-muted [overflow-wrap:anywhere]">{about}</p>
@@ -144,7 +144,7 @@ export function EntryScreen({
           </form>
         </div>
       </div>
-    </section>
+    </main>
   );
 }
 

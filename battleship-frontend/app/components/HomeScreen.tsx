@@ -7,6 +7,8 @@ import { api, createGuest, errorText } from "../lib/api";
 import { storedSession } from "../lib/session";
 import { EntryScreen, type EntryTab } from "./EntryScreen";
 import { Lobby } from "./Lobby";
+import { Page } from "./Page";
+import { Loading } from "./ui";
 
 /** The entry until there is a session, and then the lobby. /login and /register are this page with another tab. */
 export function HomeScreen({ tab = "guest" }: { tab?: EntryTab }) {
@@ -24,9 +26,13 @@ export function HomeScreen({ tab = "guest" }: { tab?: EntryTab }) {
   }, [inside, isHome, router]);
 
   if (inside) {
-    return isHome
-      ? <Lobby session={session} problem={problem?.token === session.token ? problem.text : null} />
-      : <p role="status" className="notice-page text-night-muted">Entrando.</p>;
+    return (
+      <Page>
+        {isHome
+          ? <Lobby session={session} problem={problem?.token === session.token ? problem.text : null} />
+          : <Loading label="Entrando" />}
+      </Page>
+    );
   }
 
   const findRival = async (name: string) => {

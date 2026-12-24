@@ -16,6 +16,7 @@ import { addPracticeResult, usePracticeRecord } from "../../lib/practiceRecord";
 import { FLEET, type ShipPlacement } from "../../lib/types";
 import { GameButton } from "../nightly/primitives";
 import { BattleTool, BattleView, type BattleStatus } from "./BattleView";
+import { Page } from "../Page";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FleetPlacement } from "./FleetPlacement";
 import { ShotHistory } from "./ShotHistory";
@@ -39,7 +40,7 @@ export function PracticeGame() {
   }
   if (level) {
     return (
-      <div className="space-y-4">
+      <Page footer={false} className="space-y-4">
         <h1 className="text-sm text-night-muted">Práctica contra la CPU, nivel {levelName(level)}</h1>
         <FleetPlacement
           spec={FLEET}
@@ -51,7 +52,7 @@ export function PracticeGame() {
             setMatch(startPractice(level, own));
           }}
         />
-      </div>
+      </Page>
     );
   }
   return <PracticeLevels onChoose={setLevel} />;
@@ -60,7 +61,7 @@ export function PracticeGame() {
 function PracticeLevels({ onChoose }: { onChoose: (level: PracticeLevel) => void }) {
   const record = usePracticeRecord();
   return (
-    <div className="mx-auto max-w-3xl space-y-6 py-4">
+    <Page className="space-y-6">
       <div>
         <h1 className="font-display text-3xl sm:text-4xl">Práctica contra la CPU</h1>
         <p className="mt-3 text-night-muted">Hunde sus diez barcos antes de que hunda los tuyos. No cuenta para tu rating.</p>
@@ -81,7 +82,7 @@ function PracticeLevels({ onChoose }: { onChoose: (level: PracticeLevel) => void
           );
         })}
       </ul>
-    </div>
+    </Page>
   );
 }
 
@@ -139,7 +140,7 @@ function PracticeBattle({
   useDocumentTitle(status.kind === "result" ? status.title : status.text);
 
   return (
-    <div className="space-y-4">
+    <Page footer={false} className="space-y-4">
       <h1 className="text-sm text-night-muted">Práctica contra la CPU, nivel {levelName(match.level)}</h1>
       <BattleView
         spec={FLEET}
@@ -163,17 +164,14 @@ function PracticeBattle({
         ) : <GameButton variant="danger" onClick={() => setAsking(true)}>Rendirse</GameButton>}
       />
 
-      {asking && !winner && (
-        <ConfirmDialog
-          title="Rendirse"
-          confirm="Rendirse"
-          cancel="Seguir jugando"
-          onConfirm={() => advance(resignPractice(match))}
-          onClose={() => setAsking(false)}
-        >
-          La partida termina y cuenta como perdida contra {levelName(match.level)}.
-        </ConfirmDialog>
-      )}
-    </div>
+      <ConfirmDialog
+        open={asking && !winner}
+        title="Rendirse"
+        onConfirm={() => advance(resignPractice(match))}
+        onClose={() => setAsking(false)}
+      >
+        La partida termina y cuenta como perdida contra {levelName(match.level)}.
+      </ConfirmDialog>
+    </Page>
   );
 }

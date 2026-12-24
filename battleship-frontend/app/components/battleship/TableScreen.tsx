@@ -18,6 +18,8 @@ import {
 } from "../../lib/table";
 import type { SessionUser, TableSnapshot } from "../../lib/types";
 import { EntryScreen } from "../EntryScreen";
+import { Page } from "../Page";
+import { Loading } from "../ui";
 import { GameButton, gameButtonClassName } from "../nightly/primitives";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FleetPlacement } from "./FleetPlacement";
@@ -48,11 +50,11 @@ function TableInvitation({ mesaId }: { mesaId: number }) {
 
 function NoTable() {
   return (
-    <div className="notice-page">
+    <Page className="notice-page">
       <h1 className="font-display text-3xl leading-tight">Esta mesa ya no existe</h1>
       <p className="text-night-muted">Busca rival o crea otra desde el inicio.</p>
       <Link href="/" className={gameButtonClassName()}>Ir al inicio</Link>
-    </div>
+    </Page>
   );
 }
 
@@ -70,17 +72,17 @@ function TableArrival({ mesaId, session }: { mesaId: number; session: SessionUse
   }, [mesaId, attempt]);
 
   if (arrival) return <TableRoom arrival={arrival} session={session} />;
-  if (!failure) return <p role="status" className="notice-page text-night-muted">Entrando a la mesa.</p>;
+  if (!failure) return <Page><Loading label="Entrando a la mesa" /></Page>;
   if (failure instanceof ApiError && failure.status === 404) return <NoTable />;
   return (
-    <div className="notice-page" role="alert">
+    <Page className="notice-page">
       <h1 className="font-display text-3xl leading-tight">No pudiste entrar a la mesa</h1>
       <p className="text-night-muted">{errorText(failure)}</p>
       <div className="flex flex-wrap gap-2">
         <GameButton onClick={() => { setFailure(null); setAttempt(attempt + 1); }}>Intentar de nuevo</GameButton>
         <Link href="/" className={gameButtonClassName("secondary")}>Ir al inicio</Link>
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -123,7 +125,7 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
   const rival = match?.rival.name ?? "tu rival";
 
   return (
-    <div className="space-y-4">
+    <Page footer={!match} className="space-y-4">
       <h1 className="text-sm text-night-muted">{table.nombre}, {table.salaNombre}</h1>
 
       {placing ? (
@@ -161,20 +163,17 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
 
       {(placing || !match) && <div className="table-chat-alone"><TableChat chat={chat} /></div>}
 
-      {asking && playing && privateView && (
-        <ConfirmDialog
-          title="Rendirse"
-          confirm="Rendirse"
-          cancel="Seguir jugando"
-          onConfirm={async () => {
-            if (await game.run("resign", () => api.resign(table.id))) setResigned(partidaId);
-          }}
-          onClose={() => setAsking(false)}
-        >
-          {rival} gana la partida{countsForRating(session, table) ? " y tu rating baja" : ""}.
-        </ConfirmDialog>
-      )}
-    </div>
+      <ConfirmDialog
+        open={asking && playing && privateView !== null}
+        title="Rendirse"
+        onConfirm={async () => {
+          if (await game.run("resign", () => api.resign(table.id))) setResigned(partidaId);
+        }}
+        onClose={() => setAsking(false)}
+      >
+        {rival} gana la partida{countsForRating(session, table) ? " y tu rating baja" : ""}.
+      </ConfirmDialog>
+    </Page>
   );
 }
 

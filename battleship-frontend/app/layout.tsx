@@ -5,7 +5,6 @@ import "./styles/game.css";
 import "./globals.css";
 import Header from "./components/Header";
 import { SessionKeeper } from "./components/SessionKeeper";
-import { GameShell } from "./components/nightly/primitives";
 import { PAGE_COLOR } from "./lib/site";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
@@ -20,8 +19,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: PAGE_COLOR };
 
 /**
- * The server renders the entry for everybody because it does not know the session. With one stored, the entry
- * stays hidden until the page takes over: otherwise it would flash on every reload, also in the middle of a match.
+ * The server renders the entry for everybody because it does not know the session. With one stored, this mark hides
+ * the entry until the page takes over (see globals.css): otherwise it would flash on every reload, also in the
+ * middle of a match.
  */
 const HIDE_ENTRY = `try{if(sessionStorage.getItem("bship:session")||localStorage.getItem("bship:session"))document.documentElement.dataset.session=""}catch(e){}`;
 
@@ -31,9 +31,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <script dangerouslySetInnerHTML={{ __html: HIDE_ENTRY }} />
       </head>
-      <body>
+      <body className="flex min-h-dvh flex-col">
         <SessionKeeper />
-        <GameShell nav={<Header />}>{children}</GameShell>
+        <Header />
+        {children}
       </body>
     </html>
   );

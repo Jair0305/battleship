@@ -100,6 +100,17 @@ test("a link leads to the table, also for whoever only watches", async ({ join }
   await expect(alba.getByRole("log")).toContainText("Hola a los dos");
 });
 
+test("the menu of a phone leads to the entry and leaves nothing over it", async ({ join }) => {
+  const page = await join({ phone: true });
+  await page.goto("/practica");
+  await page.getByRole("button", { name: "Menú" }).tap();
+  await page.getByRole("dialog").getByRole("link", { name: "Entrar" }).tap();
+  await page.waitForURL(/\/login$/);
+  const user = page.getByRole("tabpanel").getByLabel("Usuario");
+  await user.tap();
+  await expect(user).toBeFocused();
+});
+
 test("a session the server does not know ends with a reason", async ({ join }) => {
   const page = await join();
   await page.addInitScript(() => {
