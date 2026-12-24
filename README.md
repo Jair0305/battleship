@@ -51,6 +51,7 @@ En desarrollo, `/sistema` muestra todas las piezas de la interfaz en todos sus e
 npm run lint
 npx tsc --noEmit --incremental false
 npm test
+npm run check:system
 npm run build
 npm run test:e2e
 node --test ../deploy/migration/stomp-frames.test.mjs
