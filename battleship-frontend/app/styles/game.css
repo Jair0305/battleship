@@ -246,6 +246,22 @@
   background: var(--color-line);
 }
 
+/*
+ * As a length and not as text: every cell reads the result instead of working the whole formula out again. When the
+ * turn changes the hundred of them change at once, and a slow phone took twice as long to show the shot.
+ */
+@property --cell {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --cell-own {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 /* ---------- A match: the rival's sea, the clock, your fleet ---------- */
 
 /* The boards measure the room they have, not the window: the bar that scrolls the page takes some of it. */
