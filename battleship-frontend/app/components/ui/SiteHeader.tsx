@@ -57,11 +57,11 @@ export function SiteHeader({ game, nav, user, onLogout, action, homeHref = "/", 
   const [failure, setFailure] = useState<string | null>(null);
   const [leaving, startLeaving] = useTransition();
 
-  // La cabecera puede seguir aquí después de salir; el menú que se abrió con esa sesión, no.
-  const player = user?.name;
-  const [lastPlayer, setLastPlayer] = useState(player);
-  if (player !== lastPlayer) {
-    setLastPlayer(player);
+  // La cabecera sigue aquí al cambiar de página o de jugador; el menú que se abrió antes, no.
+  const now = `${pathname} ${user?.name}`;
+  const [last, setLast] = useState(now);
+  if (now !== last) {
+    setLast(now);
     setMenuOpen(false);
   }
 
@@ -71,6 +71,7 @@ export function SiteHeader({ game, nav, user, onLogout, action, homeHref = "/", 
     startLeaving(async () => {
       try {
         await onLogout();
+        setMenuOpen(false); // lo que siga, como preguntar antes de perder una partida, no se abre encima del menú
       } catch {
         setFailure("No se pudo cerrar la sesión. Inténtalo de nuevo.");
       }

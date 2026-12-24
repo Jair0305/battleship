@@ -345,6 +345,7 @@ function OwnToaster() {
 
 export function Sample() {
   const root = useRef<HTMLDivElement>(null);
+  const failedToLeave = useRef(false);
   useEffect(() => {
     root.current!.dataset.ready = ""; // desde aquí la página ya responde: lo esperan las pruebas
     return holdStates();
@@ -354,7 +355,12 @@ export function Sample() {
     <div ref={root} id="sistema" className="bg-page text-text">
       <SiteHeader game="Sistema visual" user={{ name: LONG_NAME, rating: 1216 }}
         nav={[{ href: "#botones", label: "Botones", current: true }, { href: "#campos", label: "Campos" }, { href: "#listas", label: "Listas" }, { href: "#dialogos", label: "Diálogos" }]}
-        onLogout={async () => { await wait(300); throw new Error("sin conexión"); }} />
+        onLogout={async () => {
+          await wait(300);
+          if (failedToLeave.current) return;
+          failedToLeave.current = true;
+          throw new Error("sin conexión"); // solo la primera vez
+        }} />
       <div className="mx-auto grid w-page gap-section py-8">
         <h1 className="text-title-lg">Sistema visual</h1>
         <Buttons />

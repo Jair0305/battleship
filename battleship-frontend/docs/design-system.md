@@ -191,7 +191,7 @@ toast("Enlace copiado");
 <Tile size={48} /> <p className="text-title">Ganaste</p>
 ```
 
-La página actual se marca sola por su dirección; `current` lo decide a mano. Si `onLogout` devuelve una promesa, el botón espera, y si falla se avisa ahí mismo.
+La página actual se marca sola por su dirección; `current` lo decide a mano. Si `onLogout` devuelve una promesa, el botón espera, y si falla se avisa ahí mismo. En móvil, el menú se cierra cuando termina: lo que siga, como preguntar antes de perder una partida, se abre sobre la página.
 
 ### Entrada
 

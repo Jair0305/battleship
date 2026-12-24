@@ -343,7 +343,7 @@ test.describe("on a phone", () => {
     await expect(page).toHaveURL(/#campos$/);
   });
 
-  test("the menu waits while leaving and says it there if it fails", async () => {
+  test("the menu waits while leaving, says it there if it fails and closes when it works", async () => {
     await header().getByRole("button", { name: "Menú" }).tap();
     await stopClock();
     await dialog("Menú").getByRole("button", { name: "Salir" }).tap();
@@ -352,9 +352,11 @@ test.describe("on a phone", () => {
     await expect(dialog("Menú")).toBeVisible();
     await page.clock.runFor(300);
     await expect(dialog("Menú").getByRole("alert")).toHaveText("No se pudo cerrar la sesión. Inténtalo de nuevo.");
-    await page.clock.resume();
-    await page.keyboard.press("Escape");
+    await dialog("Menú").getByRole("button", { name: "Salir" }).tap();
+    await page.clock.runFor(300);
     await expect(dialog("Menú")).toBeHidden();
+    await expect(header().getByRole("button", { name: "Menú" })).toBeFocused();
+    await page.clock.resume();
   });
 
   test("a form in a dialog does not bring up the keyboard before it can be read", async () => {
