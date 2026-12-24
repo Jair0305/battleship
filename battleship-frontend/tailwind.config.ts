@@ -51,11 +51,6 @@ const config: Config = {
         night: "var(--night-shadow)",
         "night-inner": "var(--night-inner)",
       },
-      animation: {
-        "night-fade-up": "nightly-enter var(--night-dur-enter) var(--night-ease) both",
-        "night-enter": "nightly-enter var(--night-dur-enter) var(--night-ease) both",
-        "night-pulse": "nightly-pulse 1.2s var(--night-ease) infinite",
-      },
       backgroundImage: {
         "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
         "gradient-conic":
