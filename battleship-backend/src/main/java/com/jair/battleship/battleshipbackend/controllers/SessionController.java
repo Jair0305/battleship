@@ -3,6 +3,7 @@ package com.jair.battleship.battleshipbackend.controllers;
 import com.jair.battleship.battleshipbackend.models.dto.multiplayer.SessionUser;
 import com.jair.battleship.battleshipbackend.services.MultiplayerService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -23,5 +24,12 @@ public class SessionController {
     @GetMapping("/me")
     public SessionUser me(@RequestHeader("X-Session-Token") String token) {
         return multiplayerService.currentSession(token);
+    }
+
+    /** Keeps an open tab online while its player only waits or watches. */
+    @PostMapping("/heartbeat")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void heartbeat(@RequestHeader("X-Session-Token") String token) {
+        multiplayerService.heartbeat(token);
     }
 }

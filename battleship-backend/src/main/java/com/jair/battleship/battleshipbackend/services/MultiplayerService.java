@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.data.domain.Limit;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,10 @@ public class MultiplayerService {
     private static final Duration READY_LIMIT = Duration.ofSeconds(15);
     private static final Duration PLACEMENT_LIMIT = Duration.ofSeconds(60);
     private static final Duration TURN_LIMIT = Duration.ofSeconds(30);
+    /** Open tabs send a heartbeat every 45 s, so somebody silent for this long is gone. */
+    private static final Duration PRESENCE = Duration.ofMinutes(2);
+    private static final Duration PRESENCE_PRECISION = Duration.ofSeconds(15);
+    private static final int MAX_ONLINE_LISTED = 50;
     private static final List<FleetShipSpec> FLEET = List.of(
             new FleetShipSpec("battleship_1", "Acorazado", 4),
             new FleetShipSpec("cruiser_1", "Crucero 1", 3),
@@ -152,6 +157,11 @@ public class MultiplayerService {
     }
 
     @Transactional
+    public void heartbeat(String token) {
+        requireSession(token);
+    }
+
+    @Transactional
     public LobbySnapshot lobby(String token) {
         if (token != null && !token.isBlank()) {
             requireSession(token);
@@ -163,9 +173,7 @@ public class MultiplayerService {
                 .sorted(Comparator.comparing(Sala::getId))
                 .map(sala -> roomSnapshot(sala, null))
                 .toList();
-        List<PublicPlayer> online = sesionRepository.findAll().stream()
-                .sorted(Comparator.comparing(SesionJugador::getLastSeenAt).reversed())
-                .limit(50)
+        List<PublicPlayer> online = sesionRepository.findOnline(presentSince(), Limit.of(MAX_ONLINE_LISTED)).stream()
                 .map(this::toPublicPlayer)
                 .toList();
         return new LobbySnapshot(rooms, online);
@@ -826,7 +834,7 @@ public class MultiplayerService {
                 seatA,
                 seatB,
                 mySeat,
-                mesa.getSpectatorSessionIds() == null ? 0 : mesa.getSpectatorSessionIds().size(),
+                spectators(mesa),
                 partida.map(Partida::getId).orElse(null),
                 partida.map(Partida::getTurnoActualJugadorId).orElse(null),
                 partida.map(Partida::getGanador).map(Jugador::getId).orElse(null),
@@ -835,6 +843,12 @@ public class MultiplayerService {
                 privateView,
                 spectatorView,
                 match == null ? List.of() : participants(match));
+    }
+
+    private int spectators(Mesa mesa) {
+        return mesaRepository.countSpectators(List.of(mesa.getId()), presentSince()).stream()
+                .mapToInt(count -> count.getTotal().intValue())
+                .sum();
     }
 
     private List<MatchParticipant> participants(ShownMatch match) {
@@ -1239,8 +1253,16 @@ public class MultiplayerService {
         }
         SesionJugador session = sesionRepository.findByToken(token)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sesion invalida"));
-        session.setLastSeenAt(Instant.now());
-        return sesionRepository.save(session);
+        Instant now = Instant.now();
+        if (session.getLastSeenAt() == null || session.getLastSeenAt().isBefore(now.minus(PRESENCE_PRECISION))) {
+            // Written before any table is locked: requests from the same player then wait in the same order.
+            sesionRepository.markSeen(session.getId(), now);
+        }
+        return session;
+    }
+
+    private Instant presentSince() {
+        return Instant.now().minus(PRESENCE);
     }
 
     private PublicPlayer toPublicPlayer(SesionJugador session) {
