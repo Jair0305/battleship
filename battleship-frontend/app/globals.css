@@ -866,7 +866,8 @@ input:-webkit-autofill:active {
 
   .battle-line {
     grid-area: line;
-    min-height: 3em;
+    /* Three rows, as the longest usual message takes, so the buttons below stay still. */
+    min-height: 4.35em;
     font-size: 0.9375rem;
     line-height: 1.45;
     overflow-wrap: anywhere;
@@ -909,6 +910,10 @@ input:-webkit-autofill:active {
       "rival own"
       "line line"
       "actions actions";
+  }
+
+  .battle[data-view="watch"] .battle-line {
+    min-height: 2.9em;
   }
 
   @media (min-width: 900px), (min-width: 640px) and (orientation: landscape) {

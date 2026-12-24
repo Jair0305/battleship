@@ -146,6 +146,7 @@ function PracticeBattle({
         rival={{ title: "Mar de la CPU", short: "CPU", ships: rivalCells, shots: match.sent, last: lastOf("player") }}
         own={{ title: "Tu flota", short: "Tu flota", ships: ownCells, shots: match.received, last: lastOf("cpu") }}
         status={status}
+        timed={false}
         stages={TURNS}
         results={["100 tiros"]}
         line={match.resigned ? { news: "Te rendiste." } : shots.length

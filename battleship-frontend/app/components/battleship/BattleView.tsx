@@ -34,6 +34,7 @@ export function BattleView({
   rival,
   own,
   status,
+  timed = true,
   stages,
   results,
   line,
@@ -50,6 +51,8 @@ export function BattleView({
   rival: Sea;
   own: Sea;
   status: BattleStatus;
+  /** Whether a clock runs above whose turn it is. Without one, the text is larger. */
+  timed?: boolean;
   /** Every text the marker can show while playing and at the end. Their room is kept, so nothing moves. */
   stages: string[];
   results: string[];
@@ -67,13 +70,14 @@ export function BattleView({
   watching?: boolean;
   onShoot?: (cell: string) => void;
 }) {
+  const stageLook = cn("font-semibold", !timed && "text-lg leading-tight");
   return (
     <div className="battle" data-view={watching ? "watch" : "play"} data-turn={status.kind === "turn" && status.mine ? "mine" : undefined}>
       <div className="battle-head">
         <SeaName sea={rival} spec={spec} />
         <div className="battle-status">
-          <Room top="0:00" texts={stages} />
-          <Room top="Perdiste" texts={status.kind === "result" ? [...results, status.detail] : results} />
+          <Room top={timed ? "0:00" : null} texts={stages} look={stageLook} />
+          <Room top="Perdiste" texts={status.kind === "result" ? [...results, status.detail] : results} look="font-semibold" />
           <div className="battle-face">
             {status.kind === "turn" && status.until !== null && (
               <Countdown until={status.until} className="battle-big" announce={status.mine} />
@@ -85,9 +89,7 @@ export function BattleView({
                   <span className="text-night-muted">{status.detail}</span>
                 </>
               ) : (
-                <span className={cn("font-semibold", status.mine ? "text-night-accent" : "text-night-muted", status.until === null && "text-lg leading-tight")}>
-                  {status.text}
-                </span>
+                <span className={cn(stageLook, status.mine ? "text-night-accent" : "text-night-muted")}>{status.text}</span>
               )}
             </div>
           </div>
@@ -158,12 +160,12 @@ function SeaName({ sea, spec, end = false }: { sea: Sea; spec: FleetShip[]; end?
 }
 
 /** An invisible copy of what the marker may show, only to keep its size. */
-function Room({ top, texts }: { top: string; texts: string[] }) {
+function Room({ top, texts, look }: { top: string | null; texts: string[]; look: string }) {
   return (
     <div className="battle-face invisible" aria-hidden="true">
-      <strong className="battle-big">{top}</strong>
+      {top && <strong className="battle-big">{top}</strong>}
       <span className="grid">
-        {texts.map((text) => <span key={text} className="col-start-1 row-start-1 font-semibold">{text}</span>)}
+        {texts.map((text) => <span key={text} className={cn("col-start-1 row-start-1", look)}>{text}</span>)}
       </span>
     </div>
   );

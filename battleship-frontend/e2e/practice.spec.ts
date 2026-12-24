@@ -26,7 +26,15 @@ test("on a phone everything is in view and nothing covers or moves the boards", 
   await page.getByRole("button", { name: /Capitán/ }).tap();
   await placeAtRandom(page, "Empezar partida");
 
-  const places = () => Promise.all([rivalSea(page), ownFleet(page)].map((side) => side.getByRole("grid").boundingBox()));
+  // Whose turn it is changes all the time: neither the boards, the ships left nor the buttons may move with it.
+  const still = [
+    rivalSea(page).getByRole("grid"),
+    ownFleet(page).getByRole("grid"),
+    page.getByRole("img", { name: /barcos a flote/ }).first(),
+    page.getByRole("img", { name: /barcos a flote/ }).last(),
+    page.getByRole("button", { name: "Historial" }),
+  ];
+  const places = () => Promise.all(still.map((part) => part.boundingBox()));
   const covered = () => page.locator(".battle [data-cell]").evaluateAll((cells) => cells.filter((item) => {
     const { left, top, width, height } = item.getBoundingClientRect();
     return document.elementFromPoint(left + width / 2, top + height / 2) !== item;
