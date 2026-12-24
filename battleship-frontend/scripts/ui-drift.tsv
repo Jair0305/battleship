@@ -1,21 +1,21 @@
 file	status	sha256	note
-app/styles/nightly.css	shared	63fdd0f688d43494e0c1dfe343837997908fbf32f629dbba7c2b560a43e672d9	Se agrega --section-gap, el aire entre una sección y otra
-tailwind.nightly.ts	shared	28247f6c6a9f2c57ef1c92f32186e6e4ac496048f8cdce13a47cd5b4ba93ff29	Se agrega el margen hang
+app/styles/nightly.css	shared	06ca5fe8d87e8123a3c26cbf4b037bdc784cbef89c830848307bd913efdae0c9	La entrada lleva el logo quieto y la animación pasa a la apertura
+tailwind.nightly.ts	shared	1e20048fbd1e061f2bc6ab2d504b73fcf9c087260e9c70904896374a1655aafb	Se agregan el margen hang y el ancho entry-logo
 app/components/ui/AccessPanel.tsx	shared	0adb42caa6f695a22e0bba9f94496fd731813e158719b2278290840b3a38e2ff	
 app/components/ui/Brand.tsx	shared	f9280e8b29f911aeebe38c8193ab9544e8eb3ba717063082c75ef0b84e2c48ea	
 app/components/ui/Button.tsx	shared	890a0a7a1672f58351c2232a583986051a8033ee0a86f0577fe220cac5788d38	
 app/components/ui/Card.tsx	shared	5c39d84fea4ce5e0b45425efb6dd87e4b5644399644695c06aca6294b5e5bbf3	
 app/components/ui/cx.ts	shared	3194b6800eb67253a393658cd7087677ef71e20f8171d30af461512c16fd13f4	
 app/components/ui/Dialog.tsx	shared	9b07ccbdfe0394d1b1861792bdda8b588d670ed3a4358557005843afbe496acc	Si quien lo abrió ya no está, el foco va a la sección donde estaba
-app/components/ui/EntryLayout.tsx	shared	41ce381f6d06a1cd5feb3dcf60a5551dba3a0cf6ded68cb4469a5aace27b6624	
+app/components/ui/EntryLayout.tsx	shared	1fadf2e8beb505f683c275ecb28dedecab168736517595443d9ec184bfbf27b4	Logo quieto en vez de la animación
 app/components/ui/Feedback.tsx	shared	90e9d7b1566c3660e6a483aa9c7f835947d96c4ae9f996f5c769dd0c29b14167	Empty ya no trae aire propio arriba y abajo: lo pone quien lo contiene
 app/components/ui/Field.tsx	shared	c63bd46982c21cbf45a4d0d1735cef5008ca576f7de6ef81a57fb5f525161455	Acepta Segmented y anuncia la ayuda que cambia con lo elegido
 app/components/ui/fieldLink.ts	shared	16f2d28fe22355a46388f800b2aada234a61985212bb60a7793e6080d084cddf	Lo que Field le pasa al control que lleva dentro
 app/components/ui/icons.tsx	shared	fa0dba94573ce297ea663aa37b3e79e197a20b40d184a30bc1a94fe084f95b07	
-app/components/ui/index.ts	shared	28cf365fdffc1c5b7c5f2b1abc20d7655c5264a5e248d32aa64045025a54a407	Exporta Section, Table y TextLink
-app/components/ui/Intro.tsx	shared	3a106a0828ad50d1e4b742843813ea6dfaee33f8e756883d98331d68d524a568	El video mide 1280x720
+app/components/ui/index.ts	shared	2ad24e12e81a2a25a8701b3f6670a8623c5ba3f77f39b9561b9b70a35ab44563	Exporta Opening y afterOpening; sale Intro
 app/components/ui/List.tsx	shared	6310073e2452854fc775d8623e0793b24d4a45f551ecaf07d1d3b676bfac5250	Marca la fila de quien mira y empieza a ras, sin aire propio en las orillas
 app/components/ui/Notice.tsx	shared	109d26a969e6d74cc7b0500eda5445b09616dd19b350cc2a639935f09030375c	
+app/components/ui/Opening.tsx	shared	0b924a1ca009ae6b2895ebfafaafc092aacd34d0b267d4d80c6f674d08ac05c7	Apertura a pantalla completa, a partir de la que se publicó en Buscaminas
 app/components/ui/Section.tsx	shared	7139b36994036027eac707525878a454d86d5418b6bb97c4548564cf66432cd7	Un título y lo suyo
 app/components/ui/Segmented.tsx	shared	3df8a5be491022d078137c497fb4df8caadf7fa74ce1d45dd810ff44daae3e49	Se une a Field y admite disabled, en todo el grupo o en una opción
 app/components/ui/SiteFooter.tsx	shared	0cc84caa321d35935bdea484dcc9990de6e40db389db1aae6e74484f9169f324	
@@ -25,14 +25,15 @@ app/components/ui/TextLink.tsx	shared	0d661eefd667e453b44f71892ed0b322b4c88048fd
 app/components/ui/Toast.tsx	shared	81233ad2305b8cc49da4bcafc75fd9d591910cfaff215c32bdab2c2e4521e78d	
 app/sistema/page.tsx	shared	327ebc70d16c73a626512dd88357fd8d82190610a769669ee140040c3a71069c	Página de muestra, solo en desarrollo
 app/sistema/Sample.tsx	shared	63626568bc8a5d945d4298bc2005c8fab9dd381003200acf66af12c62b2261b1	Ya no trae estilos propios: el juego carga los del sistema
-e2e/sistema.spec.ts	shared	b137b3f2795c40ed97c39c37ee4b77e5b9878ee0da91945332d47f575f8ceab6	El menú se cierra al cambiar de página y al terminar de salir
-docs/design-system.md	shared	50ae6f82e30a71af864193ac7b3bc301492cdbedadef577c1c20558430b944d6	Dice dónde están las excepciones y cómo se alinea un botón sin caja
+e2e/sistema.spec.ts	shared	ce7dbba4dc5eedde9cd9f8c96450a9441fe05b2672e1a07835b2bd7fbae48edc	Prueba la apertura
+docs/design-system.md	shared	66bf80c6302fd66aa1a1704732cf9ef46d1dffc378030db0b5de2fa424f24aee	La apertura, dónde están las excepciones y cómo se alinea un botón sin caja
 scripts/check-system.config.json	shared	20a901ac8c4bc6d6d6bdce8fd5236816f07c95b24b4f4513560e67acb277a5e0	
 scripts/check-system.mjs	shared	14074c29820491376e39bc062c48fdff7fff00c2102e82d22af194d90e72fe6c	Copia de la skill build-design-system
 scripts/oklch.mjs	shared	6a4d45d28dd0aba833a56ac43e9ab38d6cece263bd98b142470a82ff4b795d13	Copia de la skill build-design-system
 public/brand/icon-192.png	shared	3325ccf2ebf582790abe8f66e01bfd567f03154898c4ded43d934eadda10bace	Archivo de marca, sin modificar
 public/brand/icon-512.png	shared	6668251ffd463e468883b62d1c2f6daaa574796a9aa221752684cf8d8e15fd3d	Archivo de marca, sin modificar
-public/brand/intro.mp4	shared	3ef1858e79162b4ea60c1148e492353f85e576ea9a50bfa283f1b24c78a44046	Animación de Diego a 1280x720, con el índice al inicio
+public/brand/opening.mp4	shared	edbc54f6a5001e08d759908139502f545f3675bdd87b0cb936b9ace1a4370f80	Animación horizontal de Diego, ligera y marcada como sRGB
+public/brand/opening-vertical.mp4	shared	f2dd2a20cb89f75678693c8d34fb08c06b43319db454723ed6049ad02cb2df39	Animación vertical de Diego, ligera y marcada como sRGB
 public/brand/logo.svg	shared	fa54911bcea8a2db3e126f668baa929fc79dacb73f2101aeca711950c6c1f4df	Archivo de marca, sin modificar
 public/brand/tile-small.svg	shared	5ed0773e49d65f0e0dd29132e63214b3d87bef498758de266dae88cca31e489a	Archivo de marca, sin modificar
 public/brand/tile.svg	shared	718d422133f196605fd2ebd102cf7f371bc14278b6828def1a0e38f2438e28a8	Archivo de marca, sin modificar

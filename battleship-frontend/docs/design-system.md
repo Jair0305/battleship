@@ -53,7 +53,8 @@ Todo se importa de `app/components/ui`.
 | Esperar datos, o que no haya | `Loading`, `Empty` | `Empty` dice qué se puede hacer |
 | La marca | `Logo`, `Tile` | Mínimo 210 y 32 px |
 | Cabecera y pie | `SiteHeader`, `SiteFooter` | El pie no va en una partida |
-| La entrada | `EntryLayout` con `AccessPanel` | Ya trae la animación y el pie |
+| La entrada | `EntryLayout` con `AccessPanel` | Ya trae el logo y el pie |
+| La animación al abrir el juego | `Opening` | Una sola vez, al principio de `<body>` |
 
 `className` sirve para colocar una pieza, no para cambiar su aspecto. Si a una pieza le falta algo, amplíala aquí para los dos juegos; no copies sus clases.
 
@@ -212,7 +213,22 @@ La página actual se marca sola por su dirección; `current` lo decide a mano. S
 - Si la función cambia de página con `router.push`, el botón sigue esperando hasta que aparece la nueva.
 - Desde el enlace de una mesa se pasa una sola acción: "Entrar a la mesa". La frase puede llegar después: su lugar ya está apartado.
 - Un aviso que no es del formulario, como el de una sesión que terminó, va en un `Notice` antes del panel.
-- La animación corre una vez por sesión y no bloquea nada. En la segunda visita, con movimiento reducido, sin JavaScript o si el video falla, queda el logo en el mismo sitio.
+
+## Apertura
+
+```tsx
+<body>
+  <Opening except="^/juego/" />
+  {children}
+</body>
+```
+
+- La animación de Diego tapa la página una vez por pestaña, al abrir el juego. Un clic, un toque o cualquier tecla la salta, y esa tecla no presiona nada de lo que está detrás.
+- `except` son las direcciones que nunca tapa: las de una partida, que se abren desde un enlace y pueden estar en juego.
+- Con movimiento reducido, con una red lenta o si el video falla, sale el logo quieto un segundo y medio.
+- Lo que se abre solo al llegar espera con `afterOpening(() => setOpen(true))`: un diálogo queda encima de todo, también de la apertura.
+- Para cambiarla, reemplaza `public/brand/opening.mp4` y `public/brand/opening-vertical.mp4`. Van sin sonido, con fondo `#0a0a0a` y marcados como sRGB.
+- `nightly-opening` con el valor `off` en `localStorage` la apaga. Así corren las pruebas: está en `playwright.config.ts`.
 
 ## Tablero
 

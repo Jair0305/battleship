@@ -61,6 +61,7 @@ const nightly: Partial<Config> = {
       },
       width: {
         page: "calc(min(100%, var(--page-width)) - 2 * var(--page-gutter))",
+        "entry-logo": "var(--entry-logo)",
         dialog: "min(100% - 2 * var(--page-gutter), var(--dialog-width))",
         toast: "min(100% - 2 * var(--page-gutter), var(--toast-width))",
         "toast-side": "var(--toast-side-width)",

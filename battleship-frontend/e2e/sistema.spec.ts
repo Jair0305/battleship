@@ -23,6 +23,44 @@ async function open(browser: Browser, options: BrowserContextOptions) {
   await page.locator("#sistema[data-ready]").waitFor();
 }
 
+/** Every other test turns it off, in playwright.config.ts. */
+test.describe("the opening", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  const cover = (tab: Page) => tab.locator(".ui-opening");
+
+  test("covers the page once per tab", async ({ page: tab }) => {
+    await tab.goto("/");
+    await expect(cover(tab)).toBeVisible();
+    await expect(cover(tab)).toHaveCount(0);
+    await tab.reload();
+    expect(await cover(tab).count()).toBe(0);
+  });
+
+  test("a key skips it and presses nothing behind", async ({ page: tab }) => {
+    await tab.goto("/");
+    const way = tab.getByRole("tab", { name: "Entrar" });
+    await way.focus();
+    await tab.keyboard.press("Enter");
+    await expect(cover(tab)).toHaveCount(0);
+    await expect(way).toHaveAttribute("aria-selected", "false");
+    await tab.keyboard.press("Enter");
+    await expect(way).toHaveAttribute("aria-selected", "true");
+  });
+
+  for (const [reason, prepare] of [
+    ["without motion", (tab: Page) => tab.emulateMedia({ reducedMotion: "reduce" })],
+    ["when the video does not arrive", (tab: Page) => tab.route("**/brand/*.mp4", route => route.abort())],
+  ] as const) {
+    test(`${reason} it is the logo, for a moment`, async ({ page: tab }) => {
+      await prepare(tab);
+      await tab.goto("/");
+      await expect(cover(tab).getByRole("img", { name: "NightlyGames" })).toHaveCSS("opacity", "1");
+      await expect(cover(tab).locator("video")).toHaveCount(0);
+      await expect(cover(tab)).toHaveCount(0);
+    });
+  }
+});
+
 /** Nothing that takes a while ends until the test moves the clock. */
 const stopClock = async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
 
@@ -398,7 +436,7 @@ test.describe("on a phone", () => {
       const screen = root.getBoundingClientRect();
       return Array.from(root.querySelectorAll("*")).filter(element => {
         const box = element.getBoundingClientRect();
-        return box.width > 0 && (box.left < screen.left - 0.5 || box.right > screen.right + 0.5) && !element.closest(".ui-intro, .sr-only");
+        return box.width > 0 && (box.left < screen.left - 0.5 || box.right > screen.right + 0.5) && !element.closest(".sr-only");
       }).map(element => `${element.tagName} ${element.textContent?.slice(0, 40)}`);
     });
     expect(cut).toEqual([]);

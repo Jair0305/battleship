@@ -181,6 +181,16 @@ test("a link leads to the table, also for whoever only watches", async ({ join }
   expect(await ownFleet(alba).boundingBox()).toEqual(place);
 });
 
+test("the opening never covers a table opened from its link", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const page = await context.newPage();
+  await page.goto("/juego/1");
+  expect(await page.locator(".ui-opening").count()).toBe(0);
+  await page.goto("/");
+  await expect(page.locator(".ui-opening")).toBeVisible();
+  await context.close();
+});
+
 test("the menu of a phone leads to the entry and leaves nothing over it", async ({ join }) => {
   const page = await join({ phone: true });
   await page.goto("/practica");
