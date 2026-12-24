@@ -115,7 +115,7 @@ class LiveUpdateTests extends GameTestSupport {
         Table table = seat(guest("Ana"), guest("Beto"));
         SessionUser caro = guest("Caro");
 
-        assertThat(during(() -> assertRejected(HttpStatus.CONFLICT, "El asiento A esta ocupado",
+        assertThat(during(() -> assertRejected(HttpStatus.CONFLICT, "El asiento A está ocupado.",
                 () -> service.sit(table.mesaId(), "A", caro.token())))).isEmpty();
     }
 

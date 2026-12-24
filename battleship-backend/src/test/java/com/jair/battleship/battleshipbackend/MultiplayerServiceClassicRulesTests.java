@@ -223,7 +223,7 @@ class MultiplayerServiceClassicRulesTests {
 
         assertThatThrownBy(() -> service.shoot(game.mesaId(), turn.token(), new ShotRequest("J10")))
                 .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("La partida no esta en curso");
+                .hasMessageContaining("La partida no está en curso");
     }
 
     @Test

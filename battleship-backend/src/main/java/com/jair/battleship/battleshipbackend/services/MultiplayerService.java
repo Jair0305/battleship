@@ -249,7 +249,7 @@ public class MultiplayerService {
     }
 
     public RoomSnapshot room(Long salaId, String token) {
-        Sala sala = salaRepository.findById(salaId).orElseThrow(() -> notFound("Sala no encontrada"));
+        Sala sala = salaRepository.findById(salaId).orElseThrow(() -> notFound("Esa sala no existe."));
         return rooms(List.of(sala), token, true).get(0);
     }
 
@@ -288,7 +288,7 @@ public class MultiplayerService {
         limitNewTables(token);
         return seating(() -> {
             SesionJugador session = requireSession(token);
-            Sala sala = salaRepository.findById(salaId).orElseThrow(() -> notFound("Sala no encontrada"));
+            Sala sala = salaRepository.findById(salaId).orElseThrow(() -> notFound("Esa sala no existe."));
             String name = DisplayNames.clean(requestedName);
             Mesa mesa = emptyTable(List.of(sala), sala, session, name.isEmpty() ? null : name);
             mesa.getSpectatorSessionIds().add(session.getId());
@@ -342,13 +342,13 @@ public class MultiplayerService {
             String normalized = normalizeSeat(seat);
             Mesa mesa = lockMesa(mesaId);
             if (seatOf(mesa, session) != null) {
-                throw conflict("Ya estas sentado en esta mesa");
+                throw conflict("Ya estás sentado en esta mesa.");
             }
             if (activeMatch(mesa).isPresent()) {
-                throw conflict("No puedes sentarte mientras la partida esta activa");
+                throw conflict("No puedes sentarte mientras hay una partida en curso.");
             }
             if (("A".equals(normalized) ? mesa.getSeatA() : mesa.getSeatB()) != null) {
-                throw conflict("El asiento " + normalized + " esta ocupado");
+                throw conflict("El asiento " + normalized + " está ocupado.");
             }
             leaveOtherSeats(session, mesaId);
             takeSeat(mesa, session, normalized);
@@ -480,7 +480,7 @@ public class MultiplayerService {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
         if (seatOf(mesa, session) == null) {
-            throw forbidden("Solo un jugador sentado puede liberar su asiento");
+            throw forbidden("No tienes un asiento en esta mesa.");
         }
         vacateSeat(mesa, seatedJugador(mesa, session));
         syncMesaState(mesa);
@@ -494,14 +494,14 @@ public class MultiplayerService {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
         if (mesa.getSeatA() == null || mesa.getSeatB() == null) {
-            throw conflict("Se necesitan dos jugadores sentados");
+            throw conflict("Se necesitan dos jugadores sentados.");
         }
         if (activeMatch(mesa).isPresent()) {
-            throw conflict("La partida ya esta en preparacion o en curso");
+            throw conflict("La partida ya empezó.");
         }
         String seat = seatOf(mesa, session);
         if (seat == null) {
-            throw forbidden("Solo jugadores sentados pueden marcarse listos");
+            throw forbidden("Siéntate en la mesa para jugar.");
         }
         if (shownPartida(mesa).isPresent()) {
             // Both are still marked ready from the match that just ended, so one of them alone could start another.
@@ -534,13 +534,13 @@ public class MultiplayerService {
     public TableSnapshot placeShips(Long mesaId, String token, ShipPlacementRequest request) {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
-        Partida partida = shownPartida(mesa).orElseThrow(() -> conflict("No hay partida en preparacion"));
+        Partida partida = shownPartida(mesa).orElseThrow(() -> conflict("No hay una partida en preparación."));
         if (partida.getEstado() != EstadoPartida.PLACING_SHIPS && partida.getEstado() != EstadoPartida.READY_TO_START) {
-            throw conflict("No se pueden colocar barcos en el estado actual");
+            throw conflict("Ya no puedes colocar barcos.");
         }
         Jugador jugador = seatedJugador(mesa, session);
         if (boardPlaced(partida, jugador)) {
-            throw conflict("Tu flota ya fue colocada");
+            throw conflict("Tu flota ya está colocada.");
         }
         BoardBuild board = validateFleet(request);
         Tablero tablero = tableroRepository.findByJugadorIdAndPartidaId(jugador.getId(), partida.getId())
@@ -572,13 +572,13 @@ public class MultiplayerService {
     public ShotResult shoot(Long mesaId, String token, ShotRequest request) {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
-        Partida partida = shownPartida(mesa).orElseThrow(() -> conflict("No hay partida activa"));
+        Partida partida = shownPartida(mesa).orElseThrow(() -> conflict("No hay una partida en curso."));
         if (partida.getEstado() != EstadoPartida.IN_PROGRESS) {
-            throw conflict("La partida no esta en curso");
+            throw conflict("La partida no está en curso.");
         }
         Jugador atacante = seatedJugador(mesa, session);
         if (!Objects.equals(partida.getTurnoActualJugadorId(), atacante.getId())) {
-            throw conflict("No es tu turno");
+            throw conflict("No es tu turno.");
         }
         String position = normalizePosition(request == null ? null : request.position());
         return applyShot(mesa, partida, atacante, position, false, "MANUAL");
@@ -588,9 +588,9 @@ public class MultiplayerService {
             String reason) {
         Jugador defensor = opponent(mesa, atacante);
         Tablero tableroDefensor = tableroRepository.findByJugadorIdAndPartidaId(defensor.getId(), partida.getId())
-                .orElseThrow(() -> conflict("El oponente aun no ha colocado sus barcos"));
+                .orElseThrow(() -> conflict("Tu rival aún no coloca su flota."));
         if (tableroDefensor.getPosicionesAtacadas().containsKey(position)) {
-            throw conflict("Esa coordenada ya fue atacada");
+            throw conflict("Esa coordenada ya fue atacada.");
         }
 
         boolean hit = Boolean.TRUE.equals(tableroDefensor.getPosicionesBarcos().get(position));
@@ -885,7 +885,7 @@ public class MultiplayerService {
                 return new BoardBuild(positions, shipsByCell);
             }
         }
-        throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo generar flota automatica");
+        throw new IllegalStateException("Could not find room for a random fleet");
     }
 
     private boolean canPlaceRandomShip(List<String> cells, Map<String, String> shipsByCell) {
@@ -913,7 +913,7 @@ public class MultiplayerService {
     public TableSnapshot resign(Long mesaId, String token) {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
-        Partida partida = activeMatch(mesa).orElseThrow(() -> conflict("No hay partida activa para abandonar"));
+        Partida partida = activeMatch(mesa).orElseThrow(() -> conflict("No hay una partida en curso."));
         forfeit(mesa, partida, seatedJugador(mesa, session));
         mesa = mesaRepository.save(mesa);
         broadcastRoomAndTable(mesa);
@@ -924,13 +924,13 @@ public class MultiplayerService {
     public TableSnapshot rematch(Long mesaId, String token) {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
-        Partida current = shownPartida(mesa).orElseThrow(() -> conflict("No hay partida para revancha"));
+        Partida current = shownPartida(mesa).orElseThrow(() -> conflict("No hay una partida terminada para pedir revancha."));
         if (!FINISHED_STATES.contains(current.getEstado())) {
-            throw conflict("La revancha solo esta disponible al terminar");
+            throw conflict("Podrás pedir revancha cuando termine la partida.");
         }
         String seat = seatOf(mesa, session);
         if (seat == null) {
-            throw forbidden("Solo jugadores sentados pueden pedir revancha");
+            throw forbidden("Siéntate en la mesa para pedir revancha.");
         }
         if (mesa.getSeatA() == null || mesa.getSeatB() == null) {
             throw conflict("Tu rival ya se fue de la mesa.");
@@ -959,7 +959,7 @@ public class MultiplayerService {
     @Transactional
     public List<ChatMessageDto> recentMessages(Long mesaId, String token) {
         SesionJugador session = requireSession(token);
-        Mesa mesa = mesaRepository.findById(mesaId).orElseThrow(() -> notFound("Mesa no encontrada"));
+        Mesa mesa = mesaRepository.findById(mesaId).orElseThrow(() -> notFound("Esa mesa no existe."));
         if (!mesa.getSpectatorSessionIds().contains(session.getId())) return List.of();
         return recentChat.forViewer(mesaId, session.getId());
     }
@@ -967,7 +967,7 @@ public class MultiplayerService {
     @Transactional
     public ChatMessageDto chat(Long mesaId, String token, ChatMessageDto request) {
         SesionJugador session = requireSession(token);
-        Mesa mesa = mesaRepository.findById(mesaId).orElseThrow(() -> notFound("Mesa no encontrada"));
+        Mesa mesa = mesaRepository.findById(mesaId).orElseThrow(() -> notFound("Esa mesa no existe."));
         if (!mesa.getSpectatorSessionIds().contains(session.getId()) && seatOf(mesa, session) == null) {
             throw forbidden("Entra a la mesa para escribir.");
         }
@@ -1161,15 +1161,16 @@ public class MultiplayerService {
     }
 
     private BoardBuild validateFleet(ShipPlacementRequest request) {
-        if (request == null || request.ships() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debes enviar la flota completa");
+        if (request == null || request.ships() == null || request.ships().stream().anyMatch(Objects::isNull)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Coloca la flota completa.");
         }
         Map<String, ShipPlacement> byKey = request.ships().stream()
                 .collect(Collectors.toMap(s -> normalizeShipKey(s.key()), ship -> ship, (a, b) -> {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Barco duplicado: " + a.key());
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Colocaste dos veces "
+                            + withArticle(FLEET_BY_KEY.get(normalizeShipKey(a.key()))) + ".");
                 }, LinkedHashMap::new));
         if (!byKey.keySet().equals(FLEET_BY_KEY.keySet())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La flota debe contener los 10 barcos clasicos");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La flota debe tener los 10 barcos.");
         }
         Map<String, Boolean> positions = new HashMap<>();
         Map<String, String> shipsByCell = new HashMap<>();
@@ -1179,12 +1180,13 @@ public class MultiplayerService {
                     .map(this::normalizePosition)
                     .toList();
             if (ship.size() != required.size() || cells.size() != required.size()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tamano incorrecto para " + required.key());
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Tamaño incorrecto para " + withArticle(required) + ".");
             }
-            validateLine(required.key(), cells);
+            validateLine(required, cells);
             for (String cell : cells) {
                 if (positions.containsKey(cell)) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Los barcos no pueden superponerse");
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Los barcos no pueden superponerse.");
                 }
                 positions.put(cell, true);
                 shipsByCell.put(cell, required.key());
@@ -1204,23 +1206,30 @@ public class MultiplayerService {
                 }
                 Cell b = parseCell(entries.get(j).getKey());
                 if (Math.abs(a.row() - b.row()) <= 1 && Math.abs(a.col() - b.col()) <= 1) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Los barcos no pueden tocarse");
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Los barcos no pueden tocarse.");
                 }
             }
         }
     }
 
-    private void validateLine(String shipKey, List<String> cells) {
+    /** "el Acorazado", "la Lancha 1". */
+    private String withArticle(FleetShipSpec ship) {
+        return (ship.name().startsWith("Lancha") ? "la " : "el ") + ship.name();
+    }
+
+    private void validateLine(FleetShipSpec ship, List<String> cells) {
         List<Cell> parsed = cells.stream().map(this::parseCell).toList();
         boolean sameRow = parsed.stream().allMatch(c -> c.row() == parsed.get(0).row());
         boolean sameCol = parsed.stream().allMatch(c -> c.col() == parsed.get(0).col());
         if (!sameRow && !sameCol) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, shipKey + " debe estar horizontal o vertical");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Coloca " + withArticle(ship) + " en horizontal o en vertical.");
         }
         List<Integer> axis = parsed.stream().map(sameRow ? Cell::col : Cell::row).sorted().toList();
         for (int i = 1; i < axis.size(); i++) {
             if (axis.get(i) != axis.get(i - 1) + 1) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, shipKey + " debe ocupar celdas contiguas");
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Coloca " + withArticle(ship) + " en casillas seguidas.");
             }
         }
     }
@@ -1280,7 +1289,7 @@ public class MultiplayerService {
 
     private void createMatchForMesa(Mesa mesa) {
         if (mesa.getSeatA() == null || mesa.getSeatB() == null) {
-            throw conflict("Se necesitan dos jugadores");
+            throw conflict("Se necesitan dos jugadores sentados.");
         }
         mesa.setReadyDeadlineAt(null);
         Instant now = Instant.now();
@@ -1457,10 +1466,10 @@ public class MultiplayerService {
 
     private SesionJugador requireSession(String token) {
         if (token == null || token.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sesion requerida");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Inicia sesión para continuar.");
         }
         SesionJugador session = sesionRepository.findByToken(token)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sesion invalida"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Tu sesión ya no es válida. Entra de nuevo."));
         Instant now = Instant.now();
         if (session.getLastSeenAt() == null || session.getLastSeenAt().isBefore(now.minus(PRESENCE_PRECISION))) {
             // Written before any table is locked: requests from the same player then wait in the same order.
@@ -1500,7 +1509,7 @@ public class MultiplayerService {
 
     /** The table, reserved for this transaction and with every countdown that already ran out settled. */
     private Mesa lockMesa(Long mesaId) {
-        Mesa mesa = mesaRepository.findByIdForUpdate(mesaId).orElseThrow(() -> notFound("Mesa no encontrada"));
+        Mesa mesa = mesaRepository.findByIdForUpdate(mesaId).orElseThrow(() -> notFound("Esa mesa no existe."));
         settle(mesa);
         return mesa;
     }
@@ -1575,23 +1584,23 @@ public class MultiplayerService {
         if (isSeat(mesa.getSeatB(), session)) {
             return mesa.getSeatB();
         }
-        throw forbidden("Solo jugadores sentados pueden realizar esta accion");
+        throw forbidden("Siéntate en la mesa para jugar.");
     }
 
     private Jugador opponent(Mesa mesa, Jugador jugador) {
         if (mesa.getSeatA() != null && Objects.equals(mesa.getSeatA().getId(), jugador.getId())) {
             if (mesa.getSeatB() == null) {
-                throw conflict("No hay oponente");
+                throw conflict("Falta un rival en la mesa.");
             }
             return mesa.getSeatB();
         }
         if (mesa.getSeatB() != null && Objects.equals(mesa.getSeatB().getId(), jugador.getId())) {
             if (mesa.getSeatA() == null) {
-                throw conflict("No hay oponente");
+                throw conflict("Falta un rival en la mesa.");
             }
             return mesa.getSeatA();
         }
-        throw forbidden("El jugador no pertenece a esta mesa");
+        throw forbidden("No juegas en esta mesa.");
     }
 
     private boolean boardPlaced(Partida partida, Jugador jugador) {
@@ -1612,14 +1621,14 @@ public class MultiplayerService {
     private String normalizeSeat(String seat) {
         String normalized = seat == null ? "" : seat.trim().toUpperCase(Locale.ROOT);
         if (!"A".equals(normalized) && !"B".equals(normalized)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Asiento invalido");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ese asiento no existe.");
         }
         return normalized;
     }
 
     private String normalizePosition(String input) {
         if (input == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Coordenada requerida");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Elige una casilla.");
         }
         String value = input.trim().toUpperCase(Locale.ROOT);
         parseCell(value);
@@ -1635,12 +1644,9 @@ public class MultiplayerService {
     }
 
     private String normalizeShipKey(String key) {
-        if (key == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Barco sin clave");
-        }
-        String normalized = key.trim().toLowerCase(Locale.ROOT);
+        String normalized = key == null ? "" : key.trim().toLowerCase(Locale.ROOT);
         if (!FLEET_BY_KEY.containsKey(normalized)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Barco desconocido: " + key);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Hay un barco que no es de esta flota.");
         }
         return normalized;
     }

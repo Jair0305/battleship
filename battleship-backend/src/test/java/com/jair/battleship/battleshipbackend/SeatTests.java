@@ -99,7 +99,7 @@ class SeatTests extends GameTestSupport {
         Long otherTable = service.createTable(sala.getId(), caro.token(), "Otra").id();
         service.sit(otherTable, "A", caro.token());
 
-        assertRejected(HttpStatus.CONFLICT, "El asiento A esta ocupado",
+        assertRejected(HttpStatus.CONFLICT, "El asiento A está ocupado.",
                 () -> service.sit(otherTable, "A", table.alpha().token()));
 
         assertThat(service.table(table.mesaId(), table.alpha().token()).mySeat()).isEqualTo("A");
