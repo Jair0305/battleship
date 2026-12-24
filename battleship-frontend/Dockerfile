@@ -14,7 +14,9 @@ ENV NEXT_PUBLIC_API_BASE=$NEXT_PUBLIC_API_BASE
 ENV NEXT_TELEMETRY_DISABLED=1
 
 COPY . .
-RUN npm run build && npm prune --omit=dev
+# Next lists Playwright as an optional peer, so the prune keeps it although only the tests need it.
+RUN npm run build && npm prune --omit=dev \
+    && rm -rf node_modules/@playwright node_modules/playwright node_modules/playwright-core node_modules/.bin/playwright*
 
 FROM ${NODE_IMAGE} AS runner
 

@@ -1,0 +1,110 @@
+import { cell, enterAsGuest, expect, line, marker, ownFleet, placeAtRandom, rivalSea, shootAnywhere, test } from "./people";
+
+test("two people find each other, fight, play again and one leaves", async ({ join }) => {
+  const alba = await join();
+  const bruno = await join({ phone: true });
+
+  await alba.goto("/");
+  await enterAsGuest(alba, "alba");
+  await expect(alba.getByRole("heading", { name: "Esperando rival" })).toBeVisible();
+  await bruno.goto("/");
+  await enterAsGuest(bruno, "bruno");
+  await expect(bruno.getByRole("heading", { name: "alba es tu rival" })).toBeVisible();
+  expect(new URL(bruno.url()).pathname).toBe(new URL(alba.url()).pathname);
+  await alba.getByRole("button", { name: "Estoy listo" }).click();
+  await bruno.getByRole("button", { name: "Estoy listo" }).tap();
+
+  // Ships cannot touch, and one already placed can be moved.
+  const board = alba.getByRole("grid", { name: "Tu tablero" });
+  await cell(board, "C3").click();
+  await cell(board, "D3").click();
+  await expect(alba.getByText("Los barcos no pueden tocarse.")).toBeVisible();
+  await cell(board, "F3").click();
+  await cell(board, "F3").click();
+  await cell(board, "H3").click();
+  await expect(cell(board, "F3")).toHaveAccessibleName("F3, libre");
+  await expect(cell(board, "H5")).toHaveAccessibleName("H5, Crucero 1");
+  await placeAtRandom(bruno);
+  // The table changed, and what is still missing did not.
+  await expect(alba.getByText("bruno ya colocó su flota.")).toBeVisible();
+  await expect(alba.getByRole("button", { name: /Cruceros/ })).toContainText("Falta 1");
+  await placeAtRandom(alba);
+
+  const [first, second] = /Tu turno/.test(await marker(alba).innerText()) ? [alba, bruno] : [bruno, alba];
+  await expect(first).toHaveTitle("Tu turno");
+  await expect(second).toHaveTitle(first === alba ? "Turno de alba" : "Turno de bruno");
+  const shot = await shootAnywhere(first);
+  await expect(cell(ownFleet(second), shot)).toHaveAccessibleName(/último tiro/);
+
+  // A guest who reloads is still in the match.
+  await alba.reload();
+  await expect(rivalSea(alba)).toBeVisible();
+  await expect(alba.locator(".battle-name").first()).toContainText("bruno");
+
+  await bruno.getByRole("button", { name: "Rendirse" }).tap();
+  await expect(bruno.getByRole("dialog")).toContainText("alba gana la partida.");
+  await bruno.getByRole("dialog").getByRole("button", { name: "Rendirse" }).tap();
+  await expect(marker(bruno)).toContainText("Perdiste");
+  await expect(marker(alba)).toContainText("Ganaste");
+  await expect(line(alba)).toContainText("bruno se rindió.");
+  await expect(rivalSea(alba).locator('[aria-label*="Acorazado"]')).toHaveCount(4);
+
+  await bruno.getByRole("button", { name: "Revancha" }).tap();
+  await expect(line(alba)).toContainText("bruno quiere la revancha.");
+  await alba.getByRole("button", { name: "Revancha" }).click();
+  await placeAtRandom(alba);
+  await placeAtRandom(bruno);
+
+  // Leaving in the middle of the match loses it, and whoever stays knows who left.
+  await bruno.getByRole("button", { name: "Menú" }).tap();
+  await bruno.getByRole("button", { name: "Salir", exact: true }).tap();
+  await bruno.getByRole("button", { name: "Salir y perder" }).tap();
+  await expect(bruno.getByRole("button", { name: "Buscar rival" })).toBeVisible();
+  await expect(line(alba)).toContainText("bruno se fue de la mesa.");
+  await expect(alba.getByRole("button", { name: "Revancha" })).toHaveCount(0);
+  await expect(alba.getByRole("button", { name: "Buscar rival" })).toBeVisible();
+});
+
+test("a link leads to the table, also for whoever only watches", async ({ join }) => {
+  const alba = await join();
+  await alba.goto("/");
+  await enterAsGuest(alba, "alba");
+  await alba.waitForURL(/\/juego\/\d+$/);
+  await expect(alba.getByLabel("Enlace de la mesa")).toHaveValue(alba.url());
+
+  const bruno = await join();
+  await bruno.goto(alba.url());
+  await expect(bruno.getByText("alba espera rival")).toBeVisible();
+  await enterAsGuest(bruno, "bruno", "Entrar a la mesa");
+  for (const page of [alba, bruno]) await page.getByRole("button", { name: "Estoy listo" }).click();
+  for (const page of [alba, bruno]) await placeAtRandom(page);
+
+  const caro = await join();
+  await caro.goto(alba.url());
+  await enterAsGuest(caro, "caro", "Entrar a la mesa");
+  await expect(caro.getByRole("grid", { name: "Mar de alba" })).toBeVisible();
+  await expect(caro.getByRole("grid", { name: "Mar de bruno" })).toBeVisible();
+  await expect(caro.locator("[data-interactive]")).toHaveCount(0);
+  await expect(caro.getByRole("button", { name: "Rendirse" })).toHaveCount(0);
+
+  await caro.getByLabel("Mensaje").fill("Hola a los dos");
+  await caro.getByRole("button", { name: "Enviar" }).click();
+  await expect(alba.getByRole("log")).toContainText("Hola a los dos");
+});
+
+test("a session the server does not know ends with a reason", async ({ join }) => {
+  const page = await join();
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("seen")) return;
+    sessionStorage.setItem("seen", "yes");
+    sessionStorage.setItem("bship:session", JSON.stringify({ id: 1, token: "lost", displayName: "alba", guest: true }));
+  });
+  await page.goto("/");
+  await expect(page.getByText("Tu sesión terminó. Entra otra vez para seguir jugando.")).toBeVisible();
+  await page.getByRole("tab", { name: "Entrar" }).click();
+  await page.getByLabel("Usuario").fill("nadie-con-este-nombre");
+  await page.getByLabel("Contraseña").fill("equivocada");
+  await page.getByRole("tabpanel").getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByLabel("Contraseña")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("Contraseña")).toBeFocused();
+});

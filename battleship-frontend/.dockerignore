@@ -7,5 +7,10 @@ node_modules
 npm-debug.log*
 Dockerfile
 README.md
+e2e
+playwright.config.ts
+playwright-report
+test-results
+tests
 skills-lock.json
 tsconfig.tsbuildinfo
