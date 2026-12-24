@@ -119,6 +119,37 @@ test("what is tapped before the last answer arrives is not lost", async ({ join 
   await expect(line(second)).toContainText("quiere la revancha.");
 });
 
+test("a rival who sits down before the server hears what the page wants shows up anyway", async ({ join }) => {
+  const alba = await join();
+  const { promise: asked, resolve: ask } = Promise.withResolvers<void>();
+  const { promise: held, resolve: letGo } = Promise.withResolvers<void>();
+  await alba.routeWebSocket(/\/ws\//, (page) => {
+    const server = page.connectToServer();
+    page.onMessage(async (message) => {
+      if (String(message).includes("/topic/mesas/")) {
+        ask();
+        await held;
+      }
+      server.send(message);
+    });
+  });
+  await alba.clock.install();
+  await alba.goto("/");
+  await enterAsGuest(alba, "alba");
+  await asked;
+  // However long the rival takes to come, for this page it is the same moment.
+  await alba.clock.pauseAt(Date.now() + 200);
+  await expect(alba.getByRole("heading", { name: "Esperando rival" })).toBeVisible();
+
+  const bruno = await join();
+  await bruno.goto("/");
+  await enterAsGuest(bruno, "bruno");
+  await expect(bruno.getByRole("heading", { name: "alba es tu rival" })).toBeVisible();
+  letGo();
+  await alba.clock.resume();
+  await expect(alba.getByRole("heading", { name: "bruno es tu rival" })).toBeVisible();
+});
+
 test("a link leads to the table, also for whoever only watches", async ({ join }) => {
   const alba = await join();
   await alba.goto("/");

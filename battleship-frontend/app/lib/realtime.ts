@@ -19,6 +19,8 @@ const CHECK_MS = 5_000;
 const NOTICE_MS = 2_000;
 /** Between one page and the next nobody listens for a moment. */
 const IDLE_MS = 3_000;
+/** The server never says when a subscription starts to count. What changed just before that is read again. */
+const SETTLE_MS = 2_000;
 
 const listeners = new Set<RealtimeListener>();
 const subscriptions = new Map<string, StompSubscription>();
@@ -28,6 +30,7 @@ let heardAt = 0;
 let offline = false;
 let offlineTimer: ReturnType<typeof setTimeout> | undefined;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
+let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let checkTimer: ReturnType<typeof setInterval> | undefined;
 
 export function listen(listener: RealtimeListener) {
@@ -83,6 +86,7 @@ function close() {
   client = null;
   subscriptions.clear();
   warn(false);
+  clearTimeout(settleTimer);
   clearInterval(checkTimer);
   document.removeEventListener("visibilitychange", returned);
   window.removeEventListener("online", returned);
@@ -105,6 +109,8 @@ function matchTopics() {
         if (listener.topics.includes(topic)) listener.onMessage(topic, body);
       });
     }));
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(syncAll, SETTLE_MS);
   }
 }
 
