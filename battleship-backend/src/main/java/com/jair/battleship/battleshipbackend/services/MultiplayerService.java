@@ -217,6 +217,24 @@ public class MultiplayerService {
         requireSession(token);
     }
 
+    /** Never fails: whoever signs out with a token that is no longer valid already has what they want. */
+    public void logout(String token) {
+        if (token == null || token.isBlank()) {
+            return;
+        }
+        seating(() -> {
+            sesionRepository.findByToken(token).ifPresent(session -> {
+                // Before any table is locked, like every other request of this player.
+                sesionRepository.delete(session);
+                sesionRepository.flush();
+                mesaRepository.findIdsByVisitor(token, session.getId())
+                        .forEach(mesaId -> leave(lockMesa(mesaId), session));
+                broadcastLobby();
+            });
+            return null;
+        });
+    }
+
     public LobbySnapshot lobby(String token) {
         List<RoomSnapshot> rooms = rooms(salaRepository.findAll(Sort.by("id")), token, false);
         List<PublicPlayer> online = sesionRepository.findOnline(presentSince(), Limit.of(MAX_ONLINE_LISTED)).stream()
@@ -292,15 +310,19 @@ public class MultiplayerService {
     public TableSnapshot leaveTable(Long mesaId, String token) {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
+        leave(mesa, session);
+        return tableSnapshot(mesa, session);
+    }
+
+    private void leave(Mesa mesa, SesionJugador session) {
         if (seatOf(mesa, session) != null) {
             vacateSeat(mesa, seatedJugador(mesa, session));
             broadcastRoomAndTable(mesa);
         }
         mesa.getSpectatorSessionIds().remove(session.getId());
         syncMesaState(mesa);
-        mesa = mesaRepository.save(mesa);
+        mesaRepository.save(mesa);
         broadcastTable(mesa);
-        return tableSnapshot(mesa, session);
     }
 
     public TableSnapshot sit(Long mesaId, String seat, String token) {

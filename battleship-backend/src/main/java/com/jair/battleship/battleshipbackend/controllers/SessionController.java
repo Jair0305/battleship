@@ -32,4 +32,10 @@ public class SessionController {
     public void heartbeat(@RequestHeader("X-Session-Token") String token) {
         multiplayerService.heartbeat(token);
     }
+
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@RequestHeader(value = "X-Session-Token", required = false) String token) {
+        multiplayerService.logout(token);
+    }
 }

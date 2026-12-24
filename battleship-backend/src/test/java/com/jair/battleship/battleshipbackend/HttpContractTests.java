@@ -44,6 +44,17 @@ class HttpContractTests extends GameTestSupport {
     }
 
     @Test
+    void logoutAlwaysAnswersNoContent() throws Exception {
+        SessionUser ana = guest("Ana");
+        for (String token : new String[] {ana.token(), ana.token(), "token-inexistente", null}) {
+            send("/api/session/logout", token, null)
+                    .andExpect(status().isNoContent())
+                    .andExpect(content().string(""));
+        }
+        send("/api/session/heartbeat", ana.token(), null).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void quickMatchAnswersWithTheTableAndTheSeat() throws Exception {
         send("/api/quick-match", guest("Ana").token(), null)
                 .andExpect(status().isOk())

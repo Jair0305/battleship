@@ -30,6 +30,17 @@ public interface MesaRepository extends JpaRepository<Mesa, Long> {
             """)
     List<Long> findIdsBySeatedToken(@Param("token") String token);
 
+    /** Tables this session entered, seated or not, oldest first. */
+    @Query("""
+            select m.id from Mesa m
+            left join m.seatA a
+            left join m.seatB b
+            where a.sessionToken = :token or b.sessionToken = :token
+               or :sessionId member of m.spectatorSessionIds
+            order by m.id
+            """)
+    List<Long> findIdsByVisitor(@Param("token") String token, @Param("sessionId") Long sessionId);
+
     /** Tables with a seat taken by somebody who has not been seen since then. */
     @Query("""
             select distinct m.id from Mesa m, Jugador seated
