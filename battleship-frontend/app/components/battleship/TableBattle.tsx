@@ -14,6 +14,7 @@ import {
   rematchVotes,
   rivalSeat,
   type MatchSide,
+  type Seat,
   type TableMatch,
 } from "../../lib/table";
 import { Button } from "../ui";
@@ -46,6 +47,7 @@ export function TableBattle({
   const { watching, rival, own } = match;
   const over = isOver(table);
   const mine = isMyTurn(table);
+  const seat = watching ? freeSeat(table) : null;
 
   return (
     <BattleView
@@ -82,7 +84,7 @@ export function TableBattle({
       leave={(over || watching) && (
         <Button variant="ghost" size="sm" pending={game.busy.includes("leave")} onClick={game.leave}>Salir de la mesa</Button>
       )}
-      move={over ? <Next game={game} watching={watching} /> : !watching && (
+      move={over ? (seat || !watching) && <Next game={game} seat={seat} /> : !watching && (
         <Button variant="danger" size="sm" pending={game.busy.includes("resign")} onClick={onResign}>Rendirse</Button>
       )}
     />
@@ -90,13 +92,11 @@ export function TableBattle({
 }
 
 /** What comes after a match: the same rival, another one or, for whoever watched, the seat that is left. */
-function Next({ game, watching }: { game: TableGame; watching: boolean }) {
+function Next({ game, seat }: { game: TableGame; seat: Seat | null }) {
   const { table, busy, run } = game;
-  const seat = watching ? freeSeat(table) : null;
   if (seat) {
     return <Button variant="primary" size="sm" pending={busy.includes("sit")} onClick={() => run("sit", () => api.sit(table.id, seat))}>Sentarse</Button>;
   }
-  if (watching) return null;
   if (!rivalSeat(table)) return <Button variant="primary" size="sm" pending={busy.includes("rival")} onClick={game.findRival}>Buscar rival</Button>;
   return (
     <Button

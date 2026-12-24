@@ -10,4 +10,6 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByUsername(String username);
     List<Usuario> findByUsernameIgnoreCase(String username);
     boolean existsByUsernameIgnoreCase(String username);
+    /** Whoever finished more than that many matches, best first. */
+    List<Usuario> findTop50ByGamesPlayedGreaterThanOrderByRatingDescWinsDescUsernameAsc(int games);
 }

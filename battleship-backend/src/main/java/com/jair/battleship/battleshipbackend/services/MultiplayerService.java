@@ -94,6 +94,8 @@ public class MultiplayerService {
     @Autowired
     private PuntuacionRepository puntuacionRepository;
     @Autowired
+    private RankingService rankingService;
+    @Autowired
     private LiveUpdates live;
     @Autowired
     private RecentTableChat recentChat;
@@ -1687,35 +1689,11 @@ public class MultiplayerService {
     }
 
     private void broadcastRankingUpdate() {
-        List<Map<String, Object>> ranking = rankingPayload();
+        List<Map<String, Object>> ranking = rankingService.obtenerRanking("historico");
         live.send("/topic/ranking/dia", ranking);
         live.send("/topic/ranking/semana", ranking);
         live.send("/topic/ranking/mes", ranking);
         live.send("/topic/ranking/historico", ranking);
-    }
-
-    private List<Map<String, Object>> rankingPayload() {
-        List<Usuario> users = usuarioRepository.findAll().stream()
-                .filter(usuario -> usuario.getGamesPlayed() > 0)
-                .sorted(Comparator.comparingInt(Usuario::getRating).reversed()
-                        .thenComparing(Usuario::getWins, Comparator.reverseOrder())
-                        .thenComparing(Usuario::getUsername))
-                .limit(10)
-                .toList();
-        List<Map<String, Object>> ranking = new ArrayList<>();
-        int rank = 1;
-        for (Usuario usuario : users) {
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("rank", rank++);
-            item.put("jugadorId", usuario.getId());
-            item.put("nombre", usuario.getUsername());
-            item.put("puntos", usuario.getRating());
-            item.put("gamesPlayed", usuario.getGamesPlayed());
-            item.put("wins", usuario.getWins());
-            item.put("losses", usuario.getLosses());
-            ranking.add(item);
-        }
-        return ranking;
     }
 
     /** Its players come from the match itself, not from the seats: they are still known after leaving. */

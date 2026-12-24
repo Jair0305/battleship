@@ -212,6 +212,14 @@ test("a link leads to the table, also for whoever only watches", async ({ join }
   await caro.getByRole("button", { name: "Enviar" }).click();
   await expect(alba.getByRole("log")).toContainText(words);
   expect(await ownFleet(alba).boundingBox()).toEqual(place);
+
+  // The end of the match does not move the way out of whoever watches.
+  const out = caro.getByRole("button", { name: "Salir de la mesa" });
+  const before = await out.boundingBox();
+  await bruno.getByRole("button", { name: "Rendirse" }).click();
+  await bruno.getByRole("dialog").getByRole("button", { name: "Rendirse" }).click();
+  await expect(line(caro)).toContainText("bruno se rindió.");
+  expect(await out.boundingBox()).toEqual(before);
 });
 
 test("the opening never covers a table opened from its link", async ({ browser }) => {
