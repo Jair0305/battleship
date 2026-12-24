@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
@@ -39,8 +40,9 @@ class AuthServiceSecurityTests {
     void rejectsPasswordsBeyondBcryptUtf8BoundaryBeforeSaving() {
         for (String password : new String[] {"a".repeat(73), "é".repeat(37)}) {
             assertThatThrownBy(() -> service.register("fixture", password, password))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("72 bytes UTF-8");
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("400")
+                    .hasMessageContaining("La contraseña es demasiado larga.");
         }
         verify(users, never()).save(any());
     }
@@ -90,7 +92,8 @@ class AuthServiceSecurityTests {
         user.setPasswordHash(encoder.encode(password));
         lenient().when(users.findByUsername("fixture")).thenReturn(Optional.of(user));
         assertThatThrownBy(() -> service.login("fixture", password + "different"))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("401");
         verify(users, never()).save(any());
     }
 }
