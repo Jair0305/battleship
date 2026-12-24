@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 public class MultiplayerService {
@@ -53,6 +54,9 @@ public class MultiplayerService {
             EstadoPartida.PLACING_SHIPS,
             EstadoPartida.READY_TO_START,
             EstadoPartida.IN_PROGRESS);
+    private static final List<EstadoPartida> FINISHED_STATES = List.of(
+            EstadoPartida.FINISHED,
+            EstadoPartida.ABANDONED);
 
     @Autowired
     private SesionJugadorRepository sesionRepository;
@@ -225,21 +229,8 @@ public class MultiplayerService {
         Mesa mesa = lockMesa(mesaId);
         resolveReadyTimeout(mesa);
         resolveDueTimeouts(mesa);
-        if (isSeat(mesa.getSeatA(), session)) {
-            if (requiresForfeit(mesa)) {
-                resignLocked(mesa, session, false);
-            } else {
-                mesa.setSeatA(null);
-                clearReadyState(mesa);
-            }
-        }
-        if (isSeat(mesa.getSeatB(), session)) {
-            if (requiresForfeit(mesa)) {
-                resignLocked(mesa, session, false);
-            } else {
-                mesa.setSeatB(null);
-                clearReadyState(mesa);
-            }
+        if (seatOf(mesa, session) != null) {
+            vacateSeat(mesa, seatedJugador(mesa, session));
         }
         mesa.getSpectatorSessionIds().remove(session.getId());
         syncMesaState(mesa);
@@ -254,13 +245,11 @@ public class MultiplayerService {
         Mesa mesa = lockMesa(mesaId);
         resolveReadyTimeout(mesa);
         resolveDueTimeouts(mesa);
-        if (currentPartida(mesa).filter(p -> p.getEstado() == EstadoPartida.IN_PROGRESS
-                || p.getEstado() == EstadoPartida.PLACING_SHIPS
-                || p.getEstado() == EstadoPartida.READY_TO_START).isPresent()) {
-            throw conflict("No puedes sentarte mientras la partida esta activa");
-        }
-        if (isSeat(mesa.getSeatA(), session) || isSeat(mesa.getSeatB(), session)) {
+        if (seatOf(mesa, session) != null) {
             throw conflict("Ya estas sentado en esta mesa");
+        }
+        if (activeMatch(mesa).isPresent()) {
+            throw conflict("No puedes sentarte mientras la partida esta activa");
         }
         Jugador jugador = getOrCreateJugador(session, mesa.getSala());
         String normalized = normalizeSeat(seat);
@@ -289,17 +278,10 @@ public class MultiplayerService {
         Mesa mesa = lockMesa(mesaId);
         resolveReadyTimeout(mesa);
         resolveDueTimeouts(mesa);
-        if (requiresForfeit(mesa)) {
-            resignLocked(mesa, session, true);
-        } else if (isSeat(mesa.getSeatA(), session)) {
-            mesa.setSeatA(null);
-            clearReadyState(mesa);
-        } else if (isSeat(mesa.getSeatB(), session)) {
-            mesa.setSeatB(null);
-            clearReadyState(mesa);
-        } else {
+        if (seatOf(mesa, session) == null) {
             throw forbidden("Solo un jugador sentado puede liberar su asiento");
         }
+        vacateSeat(mesa, seatedJugador(mesa, session));
         syncMesaState(mesa);
         mesa = mesaRepository.save(mesa);
         broadcastRoomAndTable(mesa);
@@ -315,9 +297,7 @@ public class MultiplayerService {
         if (mesa.getSeatA() == null || mesa.getSeatB() == null) {
             throw conflict("Se necesitan dos jugadores sentados");
         }
-        if (currentPartida(mesa).filter(p -> p.getEstado() == EstadoPartida.IN_PROGRESS
-                || p.getEstado() == EstadoPartida.PLACING_SHIPS
-                || p.getEstado() == EstadoPartida.READY_TO_START).isPresent()) {
+        if (activeMatch(mesa).isPresent()) {
             throw conflict("La partida ya esta en preparacion o en curso");
         }
         if (isSeat(mesa.getSeatA(), session)) {
@@ -335,7 +315,7 @@ public class MultiplayerService {
             if (mesa.getReadyDeadlineAt() == null) {
                 mesa.setReadyDeadlineAt(Instant.now().plus(READY_LIMIT));
             }
-            mesa.setEstado(EstadoPartida.PLAYERS_SEATED);
+            syncMesaState(mesa);
         }
         mesa = mesaRepository.save(mesa);
         broadcastRoomAndTable(mesa);
@@ -347,7 +327,7 @@ public class MultiplayerService {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
         resolveDueTimeouts(mesa);
-        Partida partida = currentPartida(mesa).orElseThrow(() -> conflict("No hay partida en preparacion"));
+        Partida partida = shownPartida(mesa).orElseThrow(() -> conflict("No hay partida en preparacion"));
         if (partida.getEstado() != EstadoPartida.PLACING_SHIPS && partida.getEstado() != EstadoPartida.READY_TO_START) {
             throw conflict("No se pueden colocar barcos en el estado actual");
         }
@@ -386,7 +366,7 @@ public class MultiplayerService {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
         resolveDueTimeouts(mesa);
-        Partida partida = currentPartida(mesa).orElseThrow(() -> conflict("No hay partida activa"));
+        Partida partida = shownPartida(mesa).orElseThrow(() -> conflict("No hay partida activa"));
         if (partida.getEstado() != EstadoPartida.IN_PROGRESS) {
             throw conflict("La partida no esta en curso");
         }
@@ -439,8 +419,6 @@ public class MultiplayerService {
 
         Long winnerId = null;
         if (win) {
-            partida.setTurnDeadlineAt(null);
-            partida.setTurnoActualJugadorId(null);
             finishMatch(partida, atacante, defensor, false);
             mesa.setEstado(EstadoPartida.FINISHED);
             winnerId = atacante.getId();
@@ -482,7 +460,7 @@ public class MultiplayerService {
         if (mesa.getReadyDeadlineAt() == null) {
             return false;
         }
-        if (currentPartida(mesa).filter(p -> ACTIVE_STATES.contains(p.getEstado())).isPresent()) {
+        if (activeMatch(mesa).isPresent()) {
             mesa.setReadyDeadlineAt(null);
             mesaRepository.save(mesa);
             return true;
@@ -510,9 +488,20 @@ public class MultiplayerService {
     }
 
     private boolean resolveDueTimeouts(Mesa mesa) {
-        Partida partida = currentPartida(mesa).orElse(null);
-        if (partida == null || !ACTIVE_STATES.contains(partida.getEstado())) {
+        Partida partida = activeMatch(mesa).orElse(null);
+        if (partida == null) {
             return false;
+        }
+        if (mesa.getSeatA() == null || mesa.getSeatB() == null) {
+            // Rows from older versions: nobody can finish this match and it would keep the table closed.
+            partida.setEstado(EstadoPartida.CANCELLED);
+            partida.setFin(Instant.now());
+            partidaRepository.save(partida);
+            clearReadyState(mesa);
+            syncMesaState(mesa);
+            mesaRepository.save(mesa);
+            broadcastRoomAndTable(mesa);
+            return true;
         }
         if (!RULESET.equals(partida.getRuleset())) {
             partida.setEstado(EstadoPartida.CANCELLED);
@@ -718,7 +707,8 @@ public class MultiplayerService {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
         resolveDueTimeouts(mesa);
-        resignLocked(mesa, session, true);
+        Partida partida = activeMatch(mesa).orElseThrow(() -> conflict("No hay partida activa para abandonar"));
+        forfeit(mesa, partida, seatedJugador(mesa, session));
         mesa = mesaRepository.save(mesa);
         broadcastRoomAndTable(mesa);
         return tableSnapshot(mesa, token);
@@ -729,8 +719,8 @@ public class MultiplayerService {
         SesionJugador session = requireSession(token);
         Mesa mesa = lockMesa(mesaId);
         resolveDueTimeouts(mesa);
-        Partida current = currentPartida(mesa).orElseThrow(() -> conflict("No hay partida para revancha"));
-        if (current.getEstado() != EstadoPartida.FINISHED && current.getEstado() != EstadoPartida.ABANDONED) {
+        Partida current = shownPartida(mesa).orElseThrow(() -> conflict("No hay partida para revancha"));
+        if (!FINISHED_STATES.contains(current.getEstado())) {
             throw conflict("La revancha solo esta disponible al terminar");
         }
         if (isSeat(mesa.getSeatA(), session)) {
@@ -809,34 +799,24 @@ public class MultiplayerService {
     }
 
     private TableSnapshot tableSnapshot(Mesa mesa, String token) {
-        Optional<Partida> partida = currentPartida(mesa);
+        ShownMatch match = shownMatch(mesa).orElse(null);
+        Optional<Partida> partida = Optional.ofNullable(match).map(ShownMatch::partida);
         SeatSnapshot seatA = seatSnapshot("A", mesa.getSeatA(), mesa.isReadyA());
         SeatSnapshot seatB = seatSnapshot("B", mesa.getSeatB(), mesa.isReadyB());
-        SesionJugador session = findSessionOrNull(token);
-        String mySeat = null;
-        if (isSeat(mesa.getSeatA(), session)) {
-            mySeat = "A";
-        } else if (isSeat(mesa.getSeatB(), session)) {
-            mySeat = "B";
-        }
-        Long partidaId = partida.map(Partida::getId).orElse(null);
-        Long turno = partida.map(Partida::getTurnoActualJugadorId).orElse(null);
-        Long ganador = partida.map(p -> p.getGanador() == null ? null : p.getGanador().getId()).orElse(null);
+        String mySeat = seatOf(mesa, findSessionOrNull(token));
         PrivateMatchView privateView = null;
         SpectatorMatchView spectatorView = null;
-        if (partida.isPresent()) {
-            if (session != null && mySeat != null) {
-                privateView = privateView(partida.get(), mesa, session);
-            } else {
-                spectatorView = spectatorView(partida.get(), mesa);
-            }
+        if (match != null && mySeat != null) {
+            privateView = privateView(match, "A".equals(mySeat) ? mesa.getSeatA() : mesa.getSeatB(), mySeat);
+        } else if (match != null) {
+            spectatorView = spectatorView(match);
         }
         return new TableSnapshot(
                 mesa.getId(),
                 mesa.getSala() == null ? null : mesa.getSala().getId(),
                 mesa.getSala() == null ? null : mesa.getSala().getNombre(),
                 mesa.getNombre(),
-                mesa.getEstado().name(),
+                stateOf(mesa, partida).name(),
                 Instant.now(),
                 mesa.getReadyDeadlineAt(),
                 partida.map(Partida::getPlacementDeadlineAt).orElse(null),
@@ -847,53 +827,57 @@ public class MultiplayerService {
                 seatB,
                 mySeat,
                 mesa.getSpectatorSessionIds() == null ? 0 : mesa.getSpectatorSessionIds().size(),
-                partidaId,
-                turno,
-                ganador,
+                partida.map(Partida::getId).orElse(null),
+                partida.map(Partida::getTurnoActualJugadorId).orElse(null),
+                partida.map(Partida::getGanador).map(Jugador::getId).orElse(null),
                 mesa.isRematchA(),
                 mesa.isRematchB(),
                 privateView,
-                spectatorView);
+                spectatorView,
+                match == null ? List.of() : participants(match));
     }
 
-    private PrivateMatchView privateView(Partida partida, Mesa mesa, SesionJugador session) {
-        Jugador me = isSeat(mesa.getSeatA(), session) ? mesa.getSeatA() : mesa.getSeatB();
-        Jugador op = opponent(mesa, me);
-        Optional<Tablero> ownBoard = tableroRepository.findByJugadorIdAndPartidaId(me.getId(), partida.getId());
-        Optional<Tablero> opBoard = tableroRepository.findByJugadorIdAndPartidaId(op.getId(), partida.getId());
-        Map<Long, Map<String, String>> revealed = shouldReveal(partida)
-                ? revealedShips(seatedPlayers(mesa), partida)
-                : Map.of();
+    private List<MatchParticipant> participants(ShownMatch match) {
+        return match.players().stream()
+                .map(player -> new MatchParticipant(
+                        Objects.equals(player.getOrden(), 2) ? "B" : "A",
+                        player.getJugador().getId(),
+                        player.getJugador().getNombre()))
+                .toList();
+    }
+
+    private PrivateMatchView privateView(ShownMatch match, Jugador me, String mySeat) {
+        Optional<Tablero> ownBoard = board(match.partida(), me);
+        Optional<Tablero> rivalBoard = match.jugadores()
+                .filter(jugador -> !Objects.equals(jugador.getId(), me.getId()))
+                .findFirst()
+                .flatMap(rival -> board(match.partida(), rival));
         return new PrivateMatchView(
                 "PLAYER",
-                Objects.equals(mesa.getSeatA().getId(), me.getId()) ? "A" : "B",
+                mySeat,
                 me.getId(),
                 ownBoard.map(t -> new HashMap<>(t.getBarcosPorCelda())).orElseGet(HashMap::new),
                 ownBoard.map(this::shotStatusForBoard).orElseGet(HashMap::new),
-                opBoard.map(this::shotStatusForBoard).orElseGet(HashMap::new),
+                rivalBoard.map(this::shotStatusForBoard).orElseGet(HashMap::new),
                 ownBoard.map(this::hasFleet).orElse(false),
-                opBoard.map(this::hasFleet).orElse(false),
-                revealed,
-                history(partida.getId()));
+                rivalBoard.map(this::hasFleet).orElse(false),
+                revealedShips(match),
+                history(match.partida().getId()));
     }
 
-    private SpectatorMatchView spectatorView(Partida partida, Mesa mesa) {
+    private SpectatorMatchView spectatorView(ShownMatch match) {
         Map<Long, String> players = new LinkedHashMap<>();
-        if (mesa.getSeatA() != null) {
-            players.put(mesa.getSeatA().getId(), mesa.getSeatA().getNombre());
-        }
-        if (mesa.getSeatB() != null) {
-            players.put(mesa.getSeatB().getId(), mesa.getSeatB().getNombre());
-        }
         Map<Long, Map<String, String>> publicShots = new LinkedHashMap<>();
-        for (Jugador jugador : seatedPlayers(mesa)) {
-            tableroRepository.findByJugadorIdAndPartidaId(jugador.getId(), partida.getId())
+        match.jugadores().forEach(jugador -> {
+            players.put(jugador.getId(), jugador.getNombre());
+            board(match.partida(), jugador)
                     .ifPresent(tablero -> publicShots.put(jugador.getId(), shotStatusForBoard(tablero)));
-        }
-        Map<Long, Map<String, String>> revealed = shouldReveal(partida)
-                ? revealedShips(seatedPlayers(mesa), partida)
-                : Map.of();
-        return new SpectatorMatchView(players, publicShots, revealed, history(partida.getId()));
+        });
+        return new SpectatorMatchView(players, publicShots, revealedShips(match), history(match.partida().getId()));
+    }
+
+    private Optional<Tablero> board(Partida partida, Jugador jugador) {
+        return tableroRepository.findByJugadorIdAndPartidaId(jugador.getId(), partida.getId());
     }
 
     private List<Jugador> seatedPlayers(Mesa mesa) {
@@ -931,15 +915,13 @@ public class MultiplayerService {
                 .toList();
     }
 
-    private Map<Long, Map<String, String>> revealedShips(List<Jugador> jugadores, Partida partida) {
-        Map<Long, Map<String, String>> result = new LinkedHashMap<>();
-        for (Jugador jugador : jugadores) {
-            if (jugador == null) {
-                continue;
-            }
-            tableroRepository.findByJugadorIdAndPartidaId(jugador.getId(), partida.getId())
-                    .ifPresent(t -> result.put(jugador.getId(), new HashMap<>(t.getBarcosPorCelda())));
+    private Map<Long, Map<String, String>> revealedShips(ShownMatch match) {
+        if (!FINISHED_STATES.contains(match.partida().getEstado())) {
+            return Map.of();
         }
+        Map<Long, Map<String, String>> result = new LinkedHashMap<>();
+        match.jugadores().forEach(jugador -> board(match.partida(), jugador)
+                .ifPresent(t -> result.put(jugador.getId(), new HashMap<>(t.getBarcosPorCelda()))));
         return result;
     }
 
@@ -1125,6 +1107,9 @@ public class MultiplayerService {
         partida.setAbandono(abandono);
         partida.setGanador(ganador);
         partida.setFin(Instant.now());
+        partida.setTurnoActualJugadorId(null);
+        partida.setPlacementDeadlineAt(null);
+        partida.setTurnDeadlineAt(null);
         partidaRepository.save(partida);
 
         Participacion win = participacionRepository.findByPartidaIdAndJugadorId(partida.getId(), ganador.getId()).orElse(null);
@@ -1217,20 +1202,20 @@ public class MultiplayerService {
         return K_ESTABLISHED;
     }
 
-    private void resignLocked(Mesa mesa, SesionJugador session, boolean explicit) {
-        Partida partida = currentPartida(mesa).orElse(null);
-        if (partida == null || (partida.getEstado() != EstadoPartida.IN_PROGRESS
-                && partida.getEstado() != EstadoPartida.PLACING_SHIPS
-                && partida.getEstado() != EstadoPartida.READY_TO_START)) {
-            throw conflict("No hay partida activa para abandonar");
-        }
-        Jugador resigning = seatedJugador(mesa, session);
-        Jugador winner = opponent(mesa, resigning);
-        finishMatch(partida, winner, resigning, true);
+    private void forfeit(Mesa mesa, Partida partida, Jugador loser) {
+        finishMatch(partida, opponent(mesa, loser), loser, true);
         mesa.setEstado(EstadoPartida.ABANDONED);
-        if (!explicit) {
-            mesa.getSpectatorSessionIds().remove(session.getId());
+    }
+
+    /** Whoever leaves in the middle of a match loses it. Either way the seat is free for somebody else. */
+    private void vacateSeat(Mesa mesa, Jugador jugador) {
+        activeMatch(mesa).ifPresent(partida -> forfeit(mesa, partida, jugador));
+        if (mesa.getSeatA() != null && Objects.equals(mesa.getSeatA().getId(), jugador.getId())) {
+            mesa.setSeatA(null);
+        } else {
+            mesa.setSeatB(null);
         }
+        clearReadyState(mesa);
     }
 
     private Jugador getOrCreateJugador(SesionJugador session, Sala sala) {
@@ -1289,27 +1274,46 @@ public class MultiplayerService {
         return mesaRepository.findByIdForUpdate(mesaId).orElseThrow(() -> notFound("Mesa no encontrada"));
     }
 
-    private Optional<Partida> currentPartida(Mesa mesa) {
-        return partidaRepository.findByMesaIdOrderByIdDesc(mesa.getId()).stream().findFirst();
+    private Optional<Partida> activeMatch(Mesa mesa) {
+        return partidaRepository.findFirstByMesaIdOrderByIdDesc(mesa.getId())
+                .filter(partida -> ACTIVE_STATES.contains(partida.getEstado()));
+    }
+
+    /** The match being played or, while only its players are seated, the one that just ended. */
+    private Optional<ShownMatch> shownMatch(Mesa mesa) {
+        return partidaRepository.findFirstByMesaIdOrderByIdDesc(mesa.getId())
+                .filter(partida -> ACTIVE_STATES.contains(partida.getEstado())
+                        || FINISHED_STATES.contains(partida.getEstado()))
+                .map(partida -> new ShownMatch(partida,
+                        participacionRepository.findByPartidaIdOrderByOrdenAsc(partida.getId())))
+                .filter(match -> ACTIVE_STATES.contains(match.partida().getEstado()) || showsResult(mesa, match));
+    }
+
+    /**
+     * The table's own state remembers that a result was already replaced: it leaves FINISHED or ABANDONED when a
+     * newcomer sits or everybody goes, so the old result does not return if the newcomer leaves.
+     */
+    private boolean showsResult(Mesa mesa, ShownMatch match) {
+        List<Long> seated = seatedPlayers(mesa).stream().map(Jugador::getId).toList();
+        return FINISHED_STATES.contains(mesa.getEstado())
+                && !seated.isEmpty()
+                && match.jugadores().map(Jugador::getId).toList().containsAll(seated);
+    }
+
+    private Optional<Partida> shownPartida(Mesa mesa) {
+        return shownMatch(mesa).map(ShownMatch::partida);
+    }
+
+    private EstadoPartida stateOf(Mesa mesa, Optional<Partida> shown) {
+        return shown.map(Partida::getEstado).orElse(seatedPlayers(mesa).size() == 2
+                ? EstadoPartida.PLAYERS_SEATED
+                : EstadoPartida.WAITING_FOR_PLAYERS);
     }
 
     private void syncMesaState(Mesa mesa) {
-        Optional<Partida> partida = currentPartida(mesa);
-        if (partida.isPresent() && partida.get().getEstado() != null
-                && partida.get().getEstado() != EstadoPartida.CANCELLED
-                && partida.get().getEstado() != EstadoPartida.CANCELADA) {
-            mesa.setEstado(partida.get().getEstado());
-            return;
-        }
-        int seats = (mesa.getSeatA() == null ? 0 : 1) + (mesa.getSeatB() == null ? 0 : 1);
-        if (seats < 2) {
+        mesa.setEstado(stateOf(mesa, shownPartida(mesa)));
+        if (mesa.getEstado() == EstadoPartida.WAITING_FOR_PLAYERS) {
             clearReadyState(mesa);
-            mesa.setEstado(EstadoPartida.WAITING_FOR_PLAYERS);
-        } else if (mesa.isReadyA() && mesa.isReadyB()) {
-            mesa.setReadyDeadlineAt(null);
-            mesa.setEstado(EstadoPartida.READY_TO_START);
-        } else {
-            mesa.setEstado(EstadoPartida.PLAYERS_SEATED);
         }
     }
 
@@ -1319,16 +1323,15 @@ public class MultiplayerService {
         mesa.setReadyDeadlineAt(null);
     }
 
-    private boolean requiresForfeit(Mesa mesa) {
-        return currentPartida(mesa)
-                .map(p -> p.getEstado() == EstadoPartida.IN_PROGRESS
-                        || p.getEstado() == EstadoPartida.PLACING_SHIPS
-                        || p.getEstado() == EstadoPartida.READY_TO_START)
-                .orElse(false);
-    }
-
     private boolean isSeat(Jugador jugador, SesionJugador session) {
         return jugador != null && session != null && session.getToken().equals(jugador.getSessionToken());
+    }
+
+    private String seatOf(Mesa mesa, SesionJugador session) {
+        if (isSeat(mesa.getSeatA(), session)) {
+            return "A";
+        }
+        return isSeat(mesa.getSeatB(), session) ? "B" : null;
     }
 
     private Jugador seatedJugador(Mesa mesa, SesionJugador session) {
@@ -1371,10 +1374,6 @@ public class MultiplayerService {
                 && tablero.getBarcosPorCelda() != null && tablero.getBarcosPorCelda().size() == FLEET_CELLS;
     }
 
-    private boolean shouldReveal(Partida partida) {
-        return partida.getEstado() == EstadoPartida.FINISHED || partida.getEstado() == EstadoPartida.ABANDONED
-                || partida.getEstado() == EstadoPartida.FINALIZADA;
-    }
 
     private String normalizeSeat(String seat) {
         String normalized = seat == null ? "" : seat.trim().toUpperCase(Locale.ROOT);
@@ -1494,6 +1493,13 @@ public class MultiplayerService {
             ranking.add(item);
         }
         return ranking;
+    }
+
+    /** Its players come from the match itself, not from the seats: they are still known after leaving. */
+    private record ShownMatch(Partida partida, List<Participacion> players) {
+        Stream<Jugador> jugadores() {
+            return players.stream().map(Participacion::getJugador);
+        }
     }
 
     private record Cell(int row, int col) {
