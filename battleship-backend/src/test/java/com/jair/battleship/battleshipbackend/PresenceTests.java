@@ -10,8 +10,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 class PresenceTests extends GameTestSupport {
 
@@ -36,8 +38,8 @@ class PresenceTests extends GameTestSupport {
 
         assertThat(service.lobby(null).onlinePlayers()).extracting(PublicPlayer::id, PublicPlayer::displayName)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple(phone.id(), "jair"),
-                        org.assertj.core.groups.Tuple.tuple(sessionNamed("Ana").getId(), "Ana"));
+                        tuple(phone.id(), "jair"),
+                        tuple(sessionNamed("Ana").getId(), "Ana"));
     }
 
     @Test
@@ -115,7 +117,7 @@ class PresenceTests extends GameTestSupport {
 
     private static SesionJugador session(String name, Usuario usuario, int secondsAgo) {
         SesionJugador session = new SesionJugador();
-        session.setToken(java.util.UUID.randomUUID().toString());
+        session.setToken(UUID.randomUUID().toString());
         session.setDisplayName(name);
         session.setGuest(usuario == null);
         session.setUsuario(usuario);
