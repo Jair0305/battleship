@@ -43,6 +43,7 @@ public class MultiplayerService {
     private static final Duration READY_LIMIT = Duration.ofSeconds(15);
     private static final Duration PLACEMENT_LIMIT = Duration.ofSeconds(60);
     private static final Duration TURN_LIMIT = Duration.ofSeconds(30);
+    private static final int MISSED_TURNS_TO_LOSE = 3;
     /** Open tabs send a heartbeat every 45 s, so somebody silent for this long is gone. */
     private static final Duration PRESENCE = Duration.ofMinutes(2);
     private static final Duration PRESENCE_PRECISION = Duration.ofSeconds(15);
@@ -616,6 +617,12 @@ public class MultiplayerService {
             if (atacante == null) {
                 return false;
             }
+            if (missedTooManyTurns(partida, atacante)) {
+                forfeit(mesa, partida, atacante);
+                mesaRepository.save(mesa);
+                broadcastRoomAndTable(mesa);
+                return true;
+            }
             String position = randomUnattackedPosition(partida, opponent(mesa, atacante));
             if (position == null) {
                 return false;
@@ -624,6 +631,13 @@ public class MultiplayerService {
             return true;
         }
         return false;
+    }
+
+    /** The turn that just ran out also counts. Any shot of their own starts the count again. */
+    private boolean missedTooManyTurns(Partida partida, Jugador atacante) {
+        List<Disparo> last = disparoRepository.findByPartidaIdAndAtacanteIdOrderByIdDesc(
+                partida.getId(), atacante.getId(), Limit.of(MISSED_TURNS_TO_LOSE - 1));
+        return last.size() == MISSED_TURNS_TO_LOSE - 1 && last.stream().allMatch(Disparo::isAutomatic);
     }
 
     private void startInProgress(Partida partida, Mesa mesa) {
