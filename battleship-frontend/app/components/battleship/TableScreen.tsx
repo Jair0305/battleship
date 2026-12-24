@@ -124,7 +124,7 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
         <div>
           <div className="mb-4 flex items-center justify-between gap-4">
             <h1 className="min-w-0 text-control font-medium text-subtle wrap-anywhere">{name}</h1>
-            <Button variant="ghost" size="sm" pending={game.busy === "leave"} onClick={game.leave} className="mr-hang">Salir de la mesa</Button>
+            <Button variant="ghost" size="sm" pending={game.busy.includes("leave")} onClick={game.leave} className="mr-hang">Salir de la mesa</Button>
           </div>
           <TableSeats game={game} />
         </div>
@@ -142,7 +142,7 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
           key={partidaId}
           spec={table.fleetSpec}
           until={game.until}
-          busy={game.busy === "ships"}
+          busy={game.busy.includes("ships")}
           problem={game.problem ?? (game.offline ? "Sin conexión. Reconectando." : null)}
           aside={(
             <>

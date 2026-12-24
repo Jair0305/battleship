@@ -43,7 +43,7 @@ function confirming({ table, busy, run }: TableGame, { displayName: name, ready 
       : ready ? "Tu rival ya está listo. Si no confirmas a tiempo, pierdes tu lugar."
       : "Cuando confirmen los dos, tienen un minuto para colocar su flota.",
     action: (
-      <Button variant="primary" size="lg" pending={busy === "ready" || confirmed} onClick={() => run("ready", () => api.ready(table.id))}>
+      <Button variant="primary" size="lg" pending={busy.includes("ready") || confirmed} onClick={() => run("ready", () => api.ready(table.id))}>
         Estoy listo
       </Button>
     ),
@@ -66,7 +66,7 @@ function looking({ table, busy, run }: TableGame): Stage {
     title: names.join(" contra ") || "Mesa libre",
     text: !seat ? "Están por empezar. Aquí verás la partida." : names.length ? "Espera rival." : "Nadie juega aquí todavía.",
     action: seat && (
-      <Button variant="primary" size="lg" pending={busy === "sit"} onClick={() => run("sit", () => api.sit(table.id, seat))}>Sentarse</Button>
+      <Button variant="primary" size="lg" pending={busy.includes("sit")} onClick={() => run("sit", () => api.sit(table.id, seat))}>Sentarse</Button>
     ),
   };
 }

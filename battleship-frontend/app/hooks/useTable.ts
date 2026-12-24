@@ -19,17 +19,28 @@ export function useTable(arrival: Arrival) {
   const router = useRouter();
   const mesaId = arrival.table.id;
   const [state, dispatch] = useReducer(tableReducer, arrival, startTable);
-  const [busy, setBusy] = useState<TableAction | null>(null);
-  /** Cell of the shot that has no answer yet. */
+  /** What was asked for and is not done yet. */
+  const [busy, setBusy] = useState<readonly TableAction[]>([]);
+  /** Cell of the shot that is still on its way. */
   const [pending, setPending] = useState<string | null>(null);
-  const acting = useRef(false);
-  const shooting = useRef(false);
+  // Both again, up to date also between two renders.
+  const asked = useRef<readonly TableAction[]>([]);
+  const shooting = useRef<string | null>(null);
+  /** The turn of the last action. */
+  const last = useRef<Promise<unknown>>(Promise.resolve());
   /** On the way out: what happens at the table is no longer shown. */
   const leaving = useRef(false);
 
-  const show = useCallback((table: TableSnapshot) => {
-    if (!leaving.current) dispatch({ type: "snapshot", table, at: Date.now() });
+  const aim = useCallback((cell: string | null) => {
+    shooting.current = cell;
+    setPending(cell);
   }, []);
+  const show = useCallback((table: TableSnapshot) => {
+    if (leaving.current) return;
+    dispatch({ type: "snapshot", table, at: Date.now() });
+    // Once the table shows the shot, the next one does not have to wait for its answer.
+    if (shooting.current && table.privateView?.targetShots[shooting.current]) aim(null);
+  }, [aim]);
   const complain = useCallback((error: unknown) => dispatch({ type: "problem", problem: error ? errorText(error) : null }), []);
   const [refresh] = useState(() => oneAtATime(async () => {
     // A failure needs no message of its own: the connection notice or the end of the session already tell it.
@@ -47,39 +58,48 @@ export function useTable(arrival: Arrival) {
     return () => clearTimeout(timer);
   }, [until, refresh]);
 
-  /** One action at a time. Resolves to whether it was done. */
-  const run = async (action: TableAction, ask: () => Promise<TableSnapshot | null>) => {
-    if (acting.current) return false;
-    acting.current = true;
-    setBusy(action);
-    complain(null);
-    let done = true;
-    try {
-      const next = await ask();
-      // Without a table, the person is on the way to another page: nothing else can be done at this one.
-      if (!next) return done;
-      show(next);
-    } catch (error) {
-      done = false;
-      leaving.current = false;
-      complain(error);
-      void refresh();
-    }
-    acting.current = false;
-    setBusy(null);
-    return done;
+  /**
+   * One action at a time. The live message may offer the next one before the last answer arrives, so whatever is
+   * asked for meanwhile waits for its turn. Resolves to whether it was done.
+   */
+  const run = (action: TableAction, ask: () => Promise<TableSnapshot | null>) => {
+    if (asked.current.includes(action)) return Promise.resolve(false);
+    const note = (actions: readonly TableAction[]) => {
+      asked.current = actions;
+      setBusy(actions);
+    };
+    note([...asked.current, action]);
+    const turn = last.current.then(async () => {
+      // On the way to another page, nothing else can be done at this one.
+      if (leaving.current) return false;
+      complain(null);
+      let done = true;
+      try {
+        const next = await ask();
+        if (!next) return done;
+        show(next);
+      } catch (error) {
+        done = false;
+        leaving.current = false;
+        complain(error);
+        void refresh();
+      }
+      note(asked.current.filter((other) => other !== action));
+      return done;
+    });
+    last.current = turn;
+    return turn;
   };
 
   const shoot = useCallback(async (cell: string) => {
     if (shooting.current) return;
-    shooting.current = true;
-    setPending(cell);
+    aim(cell);
     complain(null);
-    await api.shot(mesaId, cell).catch(complain);
-    await refresh();
-    shooting.current = false;
-    setPending(null);
-  }, [mesaId, refresh, complain]);
+    const onItsWay = () => shooting.current === cell;
+    await api.shot(mesaId, cell).catch((error) => { if (onItsWay()) complain(error); });
+    if (onItsWay()) await refresh();
+    if (onItsWay()) aim(null);
+  }, [mesaId, refresh, complain, aim]);
 
   return {
     ...state,

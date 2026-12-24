@@ -80,7 +80,7 @@ export function TableBattle({
         </>
       )}
       leave={(over || watching) && (
-        <Button variant="ghost" size="sm" pending={game.busy === "leave"} onClick={game.leave}>Salir de la mesa</Button>
+        <Button variant="ghost" size="sm" pending={game.busy.includes("leave")} onClick={game.leave}>Salir de la mesa</Button>
       )}
       move={over ? <Next game={game} watching={watching} /> : !watching && (
         <Button variant="danger" size="sm" onClick={onResign}>Rendirse</Button>
@@ -94,15 +94,15 @@ function Next({ game, watching }: { game: TableGame; watching: boolean }) {
   const { table, busy, run } = game;
   const seat = watching ? freeSeat(table) : null;
   if (seat) {
-    return <Button variant="primary" size="sm" pending={busy === "sit"} onClick={() => run("sit", () => api.sit(table.id, seat))}>Sentarse</Button>;
+    return <Button variant="primary" size="sm" pending={busy.includes("sit")} onClick={() => run("sit", () => api.sit(table.id, seat))}>Sentarse</Button>;
   }
   if (watching) return null;
-  if (!rivalSeat(table)) return <Button variant="primary" size="sm" pending={busy === "rival"} onClick={game.findRival}>Buscar rival</Button>;
+  if (!rivalSeat(table)) return <Button variant="primary" size="sm" pending={busy.includes("rival")} onClick={game.findRival}>Buscar rival</Button>;
   return (
     <Button
       variant="primary"
       size="sm"
-      pending={busy === "rematch" || rematchVotes(table).mine}
+      pending={busy.includes("rematch") || rematchVotes(table).mine}
       onClick={() => run("rematch", () => api.rematch(table.id))}
     >
       Revancha

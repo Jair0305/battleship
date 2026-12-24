@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { access, cell, enterAsGuest, expect, line, marker, ownFleet, placeAtRandom, rivalSea, shootAnywhere, test } from "./people";
 
 test("two people find each other, fight, play again and one leaves", async ({ join }) => {
@@ -71,6 +72,51 @@ test("two people find each other, fight, play again and one leaves", async ({ jo
   await expect(line(alba)).toContainText("bruno se fue de la mesa.");
   await expect(alba.getByRole("button", { name: "Revancha" })).toHaveCount(0);
   await expect(alba.getByRole("button", { name: "Buscar rival" })).toBeVisible();
+});
+
+/** The server does what is asked, but its answer stays on the way until it is let go. */
+async function holdAnswers(page: Page, action: string) {
+  const { promise: held, resolve: letGo } = Promise.withResolvers<void>();
+  await page.route(`**/api/mesas/*/${action}`, async (route) => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  return letGo;
+}
+
+test("what is tapped before the last answer arrives is not lost", async ({ join }) => {
+  const alba = await join();
+  const bruno = await join({ phone: true });
+  for (const [page, name] of [[alba, "alba"], [bruno, "bruno"]] as const) {
+    await page.goto("/");
+    await enterAsGuest(page, name);
+    await page.waitForURL(/\/juego\/\d+$/);
+  }
+  for (const page of [alba, bruno]) await page.getByRole("button", { name: "Estoy listo" }).click();
+  for (const page of [bruno, alba]) await placeAtRandom(page);
+  const [first, second] = /Tu turno/.test(await marker(alba).innerText()) ? [alba, bruno] : [bruno, alba];
+
+  // The live message shows the hit, and that it is still their turn, before the answer to the shot.
+  const [hit, next] = await ownFleet(second).locator('[aria-label*="Acorazado"]')
+    .evaluateAll((cells) => cells.map((ship) => ship.getAttribute("data-cell")!));
+  const answerShots = await holdAnswers(first, "shots");
+  await cell(rivalSea(first), hit).click();
+  await expect(line(first)).toContainText("Tira otra vez.");
+  await expect(cell(rivalSea(first), next)).toHaveAttribute("data-interactive");
+  await cell(rivalSea(first), next).click();
+  await expect(cell(ownFleet(second), next)).toHaveAccessibleName(/último tiro/);
+  answerShots();
+
+  // It also offers the rematch before whoever gave up gets their answer.
+  const answerResign = await holdAnswers(first, "resign");
+  await first.getByRole("button", { name: "Rendirse" }).click();
+  await first.getByRole("dialog").getByRole("button", { name: "Rendirse" }).click();
+  const rematch = first.getByRole("button", { name: "Revancha" });
+  await rematch.click();
+  await expect(rematch).toHaveAttribute("aria-busy", "true");
+  answerResign();
+  await expect(line(second)).toContainText("quiere la revancha.");
 });
 
 test("a link leads to the table, also for whoever only watches", async ({ join }) => {
