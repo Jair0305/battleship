@@ -17,16 +17,33 @@ import { FLEET, type ShipPlacement } from "../../lib/types";
 import { Page } from "../Page";
 import { Button } from "../ui";
 import { BattlePanel, BattleTool, BattleView, type BattleStatus } from "./BattleView";
+import { SeaCrop } from "./Board";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FleetPlacement } from "./FleetPlacement";
 import { ShotHistory } from "./ShotHistory";
 
 const CPU = "La CPU";
 
-const LEVELS: Array<{ key: PracticeLevel; name: string; about: string }> = [
-  { key: "cadete", name: "Cadete", about: "Tira al azar." },
-  { key: "capitan", name: "Capitán", about: "Cuando acierta, busca alrededor hasta hundir el barco." },
-  { key: "almirante", name: "Almirante", about: "Tira donde más caben los barcos que te quedan." },
+/** `crop` is a sea after some of its shots. See `SeaCrop`. */
+const LEVELS: Array<{ key: PracticeLevel; name: string; about: string; crop: string[] }> = [
+  {
+    key: "cadete",
+    name: "Cadete",
+    about: "Tira al azar.",
+    crop: ["-oo---", "----o-", "o-----", "---oo-"],
+  },
+  {
+    key: "capitan",
+    name: "Capitán",
+    about: "Cuando acierta, busca alrededor hasta hundir el barco.",
+    crop: ["--o---", "-oxx--", "--o---", "------"],
+  },
+  {
+    key: "almirante",
+    name: "Almirante",
+    about: "Tira donde más caben los barcos que te quedan.",
+    crop: ["o---o-", "-o---o", "--o---", "---o--"],
+  },
 ];
 const levelName = (level: PracticeLevel) => LEVELS.find((item) => item.key === level)!.name;
 
@@ -66,22 +83,25 @@ export function PracticeGame() {
 function PracticeLevels({ onChoose }: { onChoose: (level: PracticeLevel) => void }) {
   const record = usePracticeRecord();
   return (
-    <Page className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl sm:text-4xl">Práctica contra la CPU</h1>
-        <p className="mt-3 text-night-muted">Hunde sus diez barcos antes de que hunda los tuyos. No cuenta para tu rating.</p>
-      </div>
-      <ul className="grid gap-3 sm:grid-cols-3">
-        {LEVELS.map(({ key, name, about }) => {
+    <Page>
+      <h1 className="text-title-lg">Práctica contra la CPU</h1>
+      <p className="mt-3 max-w-xl text-pretty text-subtle">Hunde sus diez barcos antes de que hunda los tuyos. No cuenta para tu rating.</p>
+      <ul className="mt-8 grid max-w-3xl gap-3">
+        {LEVELS.map(({ key, name, about, crop }) => {
           const { won, lost } = record[key];
           return (
-            <li key={key} className="grid">
-              <button type="button" className="practice-choice" onClick={() => onChoose(key)}>
-                <strong>{name}</strong>
-                <span>{about}</span>
-                <span className="mt-auto pt-2 text-night-text">
-                  {won + lost ? `Ganadas ${won}, perdidas ${lost}` : "Sin partidas todavía"}
+            <li key={key} className="level">
+              <button
+                type="button"
+                className="relative w-full overflow-hidden rounded-card bg-surface p-card text-left transition-colors duration-fast can-hover:bg-raised pressed:bg-line"
+                onClick={() => onChoose(key)}
+              >
+                <span className="flex flex-wrap items-baseline gap-x-3">
+                  <strong className="text-title-sm">{name}</strong>
+                  {won + lost > 0 && <span className="text-small tabular-nums">Ganadas {won}, perdidas {lost}</span>}
                 </span>
+                <span className="mt-1 block max-w-md text-subtle">{about}</span>
+                <SeaCrop rows={crop} />
               </button>
             </li>
           );
