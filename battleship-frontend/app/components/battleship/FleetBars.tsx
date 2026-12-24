@@ -1,34 +1,28 @@
-import { shipName, sunkSizes, type FleetShip } from "../../lib/fleet";
+import { fleetTypes, shipName, sunkSizes, type FleetShip } from "../../lib/fleet";
 import type { CellShot } from "../../lib/types";
-import { cn } from "../nightly/primitives";
 
 /** The ships of one side: full while afloat, hollow once sunk. */
 export function FleetBars({
   spec,
   shots,
-  className,
 }: {
   spec: FleetShip[];
   shots: Record<string, CellShot | undefined>;
-  className?: string;
 }) {
   const sunk = sunkSizes(shots);
-  const afloat = spec.length - sunk.length;
-  const ships = [...spec].sort((left, right) => right.size - left.size).map((ship) => {
-    const index = sunk.indexOf(ship.size);
-    if (index >= 0) sunk.splice(index, 1);
-    return { ...ship, sunk: index >= 0 };
-  });
-  const lost = ships.filter((ship) => ship.sunk).map((ship) => shipName(ship.key).replace(/ \d+$/, ""));
+  const types = fleetTypes(spec).map(({ size, ships }) => ({ size, ships, lost: sunk.filter((item) => item === size).length }));
+  const lost = types.flatMap((type) => type.ships.slice(0, type.lost)).map((ship) => shipName(ship.key).replace(/ \d+$/, ""));
 
   return (
     <span
       role="img"
-      aria-label={`${afloat} de ${spec.length} barcos a flote${lost.length ? `. Hundidos: ${lost.join(", ")}` : ""}`}
-      className={cn("fleet-bars", className)}
+      aria-label={`${spec.length - sunk.length} de ${spec.length} barcos a flote${lost.length ? `. Hundidos: ${lost.join(", ")}` : ""}`}
+      className="fleet-bars"
     >
-      {ships.map((ship) => (
-        <span key={ship.key} data-sunk={ship.sunk || undefined} style={{ "--size": ship.size } as React.CSSProperties} />
+      {types.map((type) => (
+        <span key={type.size} className="fleet-type" style={{ "--size": type.size } as React.CSSProperties}>
+          {type.ships.map((ship, index) => <span key={ship.key} data-sunk={index < type.lost || undefined} />)}
+        </span>
       ))}
     </span>
   );

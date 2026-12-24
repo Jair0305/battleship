@@ -111,14 +111,8 @@ export function FleetPlacement({
                       {left.length === 0 ? "Listo" : left.length === 1 ? "Falta 1" : `Faltan ${left.length}`}
                     </span>
                   </span>
-                  <span className="fleet-bars" aria-hidden="true">
-                    {type.ships.map((ship, index) => (
-                      <span
-                        key={ship.key}
-                        data-sunk={index >= left.length || undefined}
-                        style={{ "--size": type.size } as React.CSSProperties}
-                      />
-                    ))}
+                  <span className="fleet-type" aria-hidden="true" style={{ "--size": type.size } as React.CSSProperties}>
+                    {type.ships.map((ship, index) => <span key={ship.key} data-sunk={index >= left.length || undefined} />)}
                   </span>
                 </button>
               </li>

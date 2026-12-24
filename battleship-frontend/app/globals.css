@@ -760,14 +760,18 @@ input:-webkit-autofill:active {
     cursor: grab;
   }
 
-  /* One bar per ship: full while afloat, hollow once sunk. */
-  .fleet-bars {
+  /* One bar per ship: full while afloat, hollow once sunk. Those of one size never split between rows. */
+  .fleet-bars,
+  .fleet-type {
     display: flex;
-    flex-wrap: wrap;
     gap: 3px;
   }
 
-  .fleet-bars > span {
+  .fleet-bars {
+    flex-wrap: wrap;
+  }
+
+  .fleet-type > span {
     /* The ten ships fit in two rows beside the clock of a phone. */
     width: calc(var(--size) * 0.45rem + (var(--size) - 1) * 1px);
     height: 0.45rem;
@@ -775,7 +779,7 @@ input:-webkit-autofill:active {
     background: #d7edff;
   }
 
-  .fleet-bars > span[data-sunk] {
+  .fleet-type > span[data-sunk] {
     background: none;
     box-shadow: inset 0 0 0 1px #7f8d98;
   }
@@ -784,6 +788,13 @@ input:-webkit-autofill:active {
   .battle {
     display: grid;
     gap: 0.625rem;
+    /* No wider than the rival's sea, so on an upright tablet both boards are in view. */
+    width: min(100%, 31.5rem);
+    margin-inline: auto;
+  }
+
+  .battle[data-view="watch"] {
+    width: auto;
   }
 
   .battle-head {
@@ -920,6 +931,7 @@ input:-webkit-autofill:active {
     .battle {
       /* Up to 48 px a square, less when the window is short or narrow. */
       --sea: min(31.5rem, 50vw - 6.5rem, max(18rem, 100dvh - 18.5rem));
+      width: auto;
       grid-template-columns: var(--sea) minmax(8.5rem, 11rem) var(--sea);
       grid-template-areas:
         "rival-name status own-name"
@@ -947,7 +959,7 @@ input:-webkit-autofill:active {
     .battle-moves { justify-content: flex-end; }
     .battle-extra { grid-column: 1 / -1; grid-template-columns: subgrid; }
     .battle-history { grid-column: 3; }
-    .fleet-bars > span { width: calc(var(--size) * 0.625rem + (var(--size) - 1) * 2px); height: 0.5rem; }
+    .fleet-type > span { width: calc(var(--size) * 0.625rem + (var(--size) - 1) * 2px); height: 0.5rem; }
   }
 
   /* ---------- Placing the fleet ---------- */
@@ -999,7 +1011,6 @@ input:-webkit-autofill:active {
   .placement-ships button:not(:disabled):hover { border-color: rgba(185, 249, 90, 0.5); }
   .placement-ships button[aria-pressed="true"] { border-color: var(--night-accent); background: rgba(185, 249, 90, 0.1); }
   .placement-ships button:disabled { border-color: rgba(255, 255, 255, 0.08); color: var(--night-muted); }
-  .placement-ships .fleet-bars { flex-wrap: nowrap; }
 
   .placement-hint {
     min-height: 3.9rem;
