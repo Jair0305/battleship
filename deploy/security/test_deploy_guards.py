@@ -9,7 +9,7 @@ import unittest
 
 @unittest.skipUnless(os.name == "posix", "Linux deployment script")
 class DeployGuardsTests(unittest.TestCase):
-    def exercise(self, activity, invalid_config=False, proxy_failures=0):
+    def exercise(self, activity, invalid_config=False, proxy_failures=0, verified=None):
         temporary = tempfile.TemporaryDirectory(prefix="battleship-deploy-test-")
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
@@ -27,6 +27,10 @@ class DeployGuardsTests(unittest.TestCase):
         (candidate / "database-fingerprint.sql").write_text("-- fixture\n")
         (candidate / "consistent-backup.py").write_text(
             "from pathlib import Path\nimport sys\nPath(sys.argv[1]).mkdir(parents=True)\n")
+        if verified is not None:
+            (candidate / "verified-images.txt").write_text("".join(
+                f"ghcr.io/jair0305/battleship-{name}:{revision}-arm64 {verified}\n"
+                for name in ["backend", "frontend", "postgres", "nginx"]))
         state = root / "state.json"
         state.write_text(json.dumps({"activity": activity, "events": [], "proxy_failures": proxy_failures}))
         binary = root / "bin"
@@ -38,7 +42,7 @@ from pathlib import Path
 p=Path(os.environ['TEST_STATE']); s=json.loads(p.read_text()); args=sys.argv[1:]
 s['events'].append(args)
 if args[:2]==['login','ghcr.io']: sys.stdin.read()
-elif args[:2]==['image','inspect']: print('arm64')
+elif args[:2]==['image','inspect']: print('sha256:built-here' if args[-1]=='{{.Id}}' else 'arm64')
 elif args[:2]==['exec','battleship-db']:
     print(s['activity'].pop(0))
 elif args[:3]==['exec','battleship-nginx','sh'] and '/run/nginx.pid' in args[-1]:
@@ -66,7 +70,8 @@ p.write_text(json.dumps(s))
             environment.pop(key, None)
         environment.update(PATH=str(binary) + os.pathsep + environment["PATH"],
                            TEST_STATE=str(state), TEST_INVALID_CONFIG="1" if invalid_config else "0")
-        result = subprocess.run(["bash", str(script), revision, "fixture-actor"],
+        source_argument = [] if verified is None else ["local"]
+        result = subprocess.run(["bash", str(script), revision, "fixture-actor", *source_argument],
                                 cwd=root, env=environment, input="test-only-token",
                                 text=True, capture_output=True, timeout=15)
         return root, original, result, json.loads(state.read_text())["events"]
@@ -94,6 +99,20 @@ p.write_text(json.dumps(s))
         self.assertEqual(len(backups), 1)
         self.assertEqual(backups[0].read_text(), original)
         self.assertEqual(len([args for args in events if args[0] == "pull"]), 4)
+
+    def test_manual_release_activates_only_images_verified_on_the_host(self):
+        root, _, result, events = self.exercise([0, 0, 0], verified="sha256:built-here")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(any(args[0] in ("login", "pull") for args in events))
+        self.assertIn("BACKEND_IMAGE=ghcr.io/jair0305/battleship-backend:" + "a" * 40, (root / ".env").read_text())
+        self.assertEqual(len(list((root / "backups").glob("*/environment.private"))), 1)
+
+    def test_manual_release_refuses_an_unverified_image(self):
+        root, original, result, events = self.exercise([0, 0, 0], verified="sha256:something-else")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Image was not verified on this host", result.stdout)
+        self.assertFalse(any(args[0] in ("stop", "login", "pull") for args in events))
+        self.assertEqual((root / ".env").read_text(), original)
 
     def test_reload_waits_for_nginx_master(self):
         _, _, result, events = self.exercise([0, 0, 0], proxy_failures=1)
