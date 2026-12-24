@@ -3,7 +3,7 @@
 import { useLiveData } from "../hooks/useRealtime";
 import { api } from "../lib/api";
 import type { RankingEntry, SessionUser } from "../lib/types";
-import { Empty, List, ListRow, Loading, Notice, Section, Table, TextLink, type TableColumn } from "./ui";
+import { Button, Empty, List, ListRow, Loading, Notice, Section, Table, TextLink, type TableColumn } from "./ui";
 
 const SHORT = 5;
 
@@ -24,6 +24,7 @@ export function FullRanking({ me }: Props) {
     <section aria-labelledby="ranking-title" className="max-w-3xl">
       <h1 id="ranking-title" className="mb-6 text-title-lg">Clasificación</h1>
       {instead(ranking) ?? <Table aria-labelledby="ranking-title" columns={COLUMNS} rows={ranking.data!} rowKey={(entry) => entry.jugadorId} isOwn={isMe(me)} />}
+      {ranking.problem && !ranking.data && <Button variant="primary" className="mt-6" onClick={ranking.retry}>Intentar de nuevo</Button>}
     </section>
   );
 }

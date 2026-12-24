@@ -48,5 +48,10 @@ export function useLiveData<T>(topic: string, load: () => Promise<T>, everyMs?: 
     }, everyMs);
     return () => clearInterval(timer);
   }, [everyMs, reload]);
-  return { data, problem, offline };
+  /** Asks for it again as if it were the first time. */
+  const retry = () => {
+    setProblem(null);
+    void reload();
+  };
+  return { data, problem, offline, retry };
 }

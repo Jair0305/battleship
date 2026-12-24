@@ -115,6 +115,21 @@ test("the menu of a phone leads to the entry and leaves nothing over it", async 
   await expect(user).toBeFocused();
 });
 
+test("a ranking that could not be read can be asked for again", async ({ join }) => {
+  const page = await join();
+  // The page also reads it on its own when the live connection opens, so here it only works for whoever asks.
+  const asked = () => page.evaluate(() => document.body.dataset.asked === "yes");
+  await page.route("**/api/ranking/historico", async (route) => (await asked() ? route.continue() : route.abort()));
+  await page.goto("/clasificacion");
+  const problem = page.getByText("No hay conexión con el servidor.");
+  await expect(problem).toBeVisible();
+  const again = page.getByRole("button", { name: "Intentar de nuevo" });
+  await again.evaluate((button) => button.addEventListener("click", () => { document.body.dataset.asked = "yes"; }));
+  await again.click();
+  await expect(problem).toHaveCount(0);
+  await expect(page.getByRole("table").or(page.getByText("Todavía no hay partidas entre dos cuentas."))).toBeVisible();
+});
+
 test("a session the server does not know ends with a reason", async ({ join }) => {
   const page = await join();
   await page.addInitScript(() => {
