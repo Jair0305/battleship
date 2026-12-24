@@ -487,7 +487,8 @@
     --rest: 240px;
     --exact: min(48px, (100cqi - 2 * var(--axis) - var(--clock) + var(--slack)) / 20, max(28px, (100svh - var(--rest)) / 10));
     --exact-own: var(--cell);
-    grid-template-columns: max-content var(--clock) max-content;
+    --board: calc(var(--axis) + 10 * var(--cell)); /* and not what is written under it, or a long message would push the other one */
+    grid-template-columns: var(--board) var(--clock) var(--board);
     grid-template-areas:
       "rival-name status own-name"
       "rival status own"
@@ -525,8 +526,6 @@
     align-items: center;
     justify-content: flex-end;
     gap: var(--gap);
-    width: 0;
-    min-width: 100%;
   }
 
   .battle-tools {

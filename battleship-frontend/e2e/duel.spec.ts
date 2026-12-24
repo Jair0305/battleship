@@ -95,9 +95,13 @@ test("a link leads to the table, also for whoever only watches", async ({ join }
   await expect(caro.locator("[data-interactive]")).toHaveCount(0);
   await expect(caro.getByRole("button", { name: "Rendirse" })).toHaveCount(0);
 
-  await caro.getByLabel("Mensaje").fill("Hola a los dos");
+  // Whatever is written below the boards leaves them where they are.
+  const words = "Hola a los dos. Voy a mirar toda la partida desde aquí, sin decir dónde están los barcos de nadie.";
+  const place = await ownFleet(alba).boundingBox();
+  await caro.getByLabel("Mensaje").fill(words);
   await caro.getByRole("button", { name: "Enviar" }).click();
-  await expect(alba.getByRole("log")).toContainText("Hola a los dos");
+  await expect(alba.getByRole("log")).toContainText(words);
+  expect(await ownFleet(alba).boundingBox()).toEqual(place);
 });
 
 test("the menu of a phone leads to the entry and leaves nothing over it", async ({ join }) => {
