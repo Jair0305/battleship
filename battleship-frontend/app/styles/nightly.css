@@ -1,0 +1,383 @@
+/*
+ * Sistema visual de NightlyGames. Mismo archivo, byte a byte, en Buscaminas y en Battleship.
+ * Se importa antes que globals.css, para que las clases de Tailwind puedan ganarle.
+ * Qué usar y cuándo: docs/design-system.md
+ */
+
+:root {
+  /* 1. Primitivos. Dicen qué color es, no para qué sirve. Solo los leen los tokens de abajo. */
+  --color-gray-0: #ffffff;
+  --color-gray-100: #f2f2f2;
+  --color-gray-200: #d4d4d4;
+  --color-gray-400: #a3a3a3;
+  --color-gray-450: #808080;
+  --color-gray-500: #757575;
+  --color-gray-600: #5e5e5e;
+  --color-gray-700: #4a4a4a;
+  --color-gray-800: #333333;
+  --color-gray-840: #262626;
+  --color-gray-850: #242424;
+  --color-gray-900: #1a1a1a;
+  --color-gray-940: #111111;
+  --color-gray-950: #0a0a0a;
+  --color-red-400: #ff5a66;
+  --color-green-400: #6edb8f;
+  --color-blue-400: #62b6ff;
+  --color-blue-950: #10222f;
+  --color-orange-400: #ff9a4d;
+  --color-orange-950: #2b1c10;
+
+  /* 2. Semánticos. Son los que lee el código de producto. */
+  --color-page: var(--color-gray-950); /* fondo de todo */
+  --color-surface: var(--color-gray-900); /* tarjetas, diálogos, segmentados */
+  --color-raised: var(--color-gray-850); /* hover de superficies, botón deshabilitado */
+  --color-line: var(--color-gray-800); /* divisores */
+  --color-line-strong: var(--color-gray-500); /* borde de campos */
+  --color-control-line: var(--color-gray-700); /* contorno del botón secundario */
+  --color-text: var(--color-gray-100);
+  --color-subtle: var(--color-gray-400); /* segundo nivel de texto; no hay tercero */
+  --color-coordinate: var(--color-gray-450); /* solo letras y números de los ejes del tablero */
+  --color-action: var(--color-gray-100);
+  --color-action-hover: var(--color-gray-0);
+  --color-action-pressed: var(--color-gray-200);
+  --color-on-action: var(--color-gray-900);
+  --color-focus: var(--color-gray-100);
+  --color-danger: var(--color-red-400);
+  --color-danger-line: rgb(255 90 102 / 45%); /* contorno del botón de peligro */
+  --color-danger-wash: rgb(255 90 102 / 12%); /* su fondo al pasar el puntero o presionar */
+  --color-on-danger: var(--color-gray-900);
+  --color-ok: var(--color-green-400);
+
+  /* Juego: solo lo que comparten los dos. Lo de uno solo va en game.css. */
+  --color-player-a: var(--color-blue-400);
+  --color-player-b: var(--color-orange-400);
+  --color-territory-a: var(--color-blue-950);
+  --color-territory-b: var(--color-orange-950);
+  --color-tile: var(--color-gray-840); /* casilla cerrada */
+  --color-tile-line: var(--color-gray-600);
+  --color-tile-line-hover: var(--color-gray-100);
+  --color-floor: var(--color-gray-940); /* casilla abierta */
+
+  /* Texto. En rem para respetar el tamaño de letra del navegador; al lado, los píxeles de la escala. */
+  --text-axis: 0.75rem; /* 12, solo ejes */
+  --text-small: 0.875rem; /* 14 */
+  --text-control: 0.9375rem; /* 15, botones y navegación */
+  --text-body: 1rem; /* 16 */
+  --text-lead: 1.25rem; /* 20, frase bajo un título grande */
+  --text-title-sm: 1.25rem; /* 20 */
+  --text-title: 1.5rem; /* 24 */
+  --text-title-lg: 2rem; /* 32 */
+  --text-score: 1.75rem; /* 28 */
+  --text-score-lg: 2.125rem; /* 34 */
+  --text-display: clamp(3.25rem, 7vw, 5.5rem); /* 52 a 88 */
+  --leading-body: 1.5;
+  --leading-title: 1.15;
+  --tracking-title: -0.02em; /* desde 20 */
+  --tracking-display: -0.03em; /* más cerrado, las dos "t" de Battleship se tocan */
+  --optical-display: -0.08em; /* el aire propio de la "B", para que caiga a plomo con el logo */
+
+  /* Medidas de página */
+  --page-width: 1200px; /* cuenta los márgenes de los lados */
+  --page-gutter: 16px;
+  --header-height: 64px;
+
+  /* Movimiento y capas */
+  --duration-fast: 120ms; /* color y opacidad */
+  --layer-header: 10;
+  --layer-dialog: 20;
+  --layer-toast: 30;
+
+  /* 3. De componente */
+  --control-sm: 36px;
+  --control-md: 44px;
+  --control-lg: 52px;
+  --control-outline: 2px; /* en pantallas de alta densidad, 1.5 */
+  --field-outline: 1.5px;
+  --radius-control-sm: 8px;
+  --radius-control: 9px;
+  --radius-control-lg: 10px;
+  --field-height: 48px;
+  --segment-height: 40px;
+  --segmented-pad: 4px;
+  --segmented-track: var(--color-surface); /* dentro de una tarjeta o un diálogo pasa a ser page */
+  --radius-segmented: 12px;
+  --radius-card: 16px;
+  --card-pad: 24px;
+  --panel-width: 420px;
+  --entry-top: max(2rem, 50svh - 19.5rem); /* deja la entrada al centro con el formulario de invitado, que es el inicial */
+  --dialog-width: 448px;
+  --toast-width: 420px;
+  --toast-side-width: 176px; /* junto a un tablero que llena el alto de la ventana */
+
+  /*
+   * Casilla. El SVG no puede leer variables: si cambian --color-tile o sus líneas, cambian aquí también.
+   * Sin viewBox y con medidas en %, el contorno de 1 px queda nítido a cualquier tamaño de casilla.
+   */
+  --cell: 40px;
+  --tile-closed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='1.5' y='1.5' rx='20%25' width='100%25' height='100%25' style='width:calc(100%25 - 3px);height:calc(100%25 - 3px)' fill='%23262626' stroke='%235e5e5e'/%3E%3C/svg%3E");
+  --tile-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='1.5' y='1.5' rx='20%25' width='100%25' height='100%25' style='width:calc(100%25 - 3px);height:calc(100%25 - 3px)' fill='%23262626' stroke='%23f2f2f2'/%3E%3C/svg%3E");
+  --tile-pressed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='1.5' y='1.5' rx='20%25' width='100%25' height='100%25' style='width:calc(100%25 - 3px);height:calc(100%25 - 3px)' fill='%23161616' stroke='%233d3d3d'/%3E%3C/svg%3E");
+
+  /*
+   * Animación de entrada. Todo sale del ancho del logo visible. En el video de 1920x1080 el logo final
+   * ocupa 1360 px, de 280 a 1640; se recorta el 16 % de arriba y el 14 % de abajo.
+   */
+  --intro-logo: min(300px, 100vw - 2 * var(--page-gutter));
+  --intro-height: calc(var(--intro-logo) * 0.5559);
+  --intro-bleed: calc(var(--intro-logo) * 0.02); /* un cuadro de la animación se sale 7 px por la izquierda */
+  --intro-video-width: calc(var(--intro-logo) * 1.41176);
+  --intro-video-top: calc(var(--intro-logo) * -0.12706);
+  --intro-video-left: calc(var(--intro-logo) * -0.20588 + var(--intro-bleed));
+  --intro-image-width: calc(var(--intro-logo) * 1.00269);
+  --intro-image-top: calc(var(--intro-logo) * 0.19162);
+  --intro-image-left: calc(var(--intro-logo) * -0.00122 + var(--intro-bleed));
+}
+
+/* Aparte porque ::backdrop no hereda de :root en navegadores anteriores a 2024. */
+:root,
+::backdrop {
+  --color-backdrop: rgb(0 0 0 / 72%); /* lo que queda detrás de un diálogo */
+  --duration-dialog: 160ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --page-gutter: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --header-height: 72px;
+    --entry-top: max(2rem, 50svh - 11.75rem);
+    --intro-logo: 400px;
+  }
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --card-pad: 32px;
+  }
+}
+
+/* Los navegadores recortan un borde de 1.5 px a 1 en pantallas normales y el contorno se pierde. */
+@media (min-resolution: 1.5dppx) {
+  :root {
+    --control-outline: 1.5px;
+  }
+}
+
+/* En táctil, el control chico crece hasta el objetivo mínimo de 44 px. */
+@media (pointer: coarse) {
+  :root {
+    --control-sm: 44px;
+  }
+}
+
+/* ---------- Base ---------- */
+
+html {
+  color-scheme: dark;
+  background: var(--color-page);
+  scrollbar-gutter: stable;
+}
+
+/* La página de atrás no se desplaza mientras hay un diálogo encima. */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-geist, system-ui), system-ui, sans-serif;
+  font-size: var(--text-body);
+  font-weight: 400;
+  line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+
+:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Todo control tiene estado presionado propio; el destello del sistema sobra. */
+:is(a, button, input, select, textarea, summary, label) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation-duration: 0.01ms !important; /* no cero: así "animationend" sigue llegando */
+    animation-iteration-count: 1 !important;
+    transition: none !important; /* una duración mínima en todo haría que medir tras un cambio diera el valor viejo */
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Lo que Tailwind no expresa bien ---------- */
+
+@keyframes ui-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes ui-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/*
+ * Una opción de un segmentado. ::before estira la zona de toque a toda la pista; ::after aparta el ancho de la
+ * etiqueta en seminegrita, para que elegir no mueva a las demás.
+ */
+.ui-segment {
+  position: relative;
+}
+
+.ui-segment::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--segmented-pad) * -1) 0;
+}
+
+.ui-segment::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
+
+/* Giro de espera: anillo delgado del color del texto. Sin movimiento, solo late. */
+.ui-spinner {
+  border: 2px solid;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: ui-spin 800ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-spinner {
+    animation-name: ui-pulse !important;
+    animation-duration: 1600ms !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* El hueco mide lo mismo con video, con imagen y sin JavaScript. El video solo se ve mientras corre. */
+.ui-intro {
+  position: relative;
+  height: var(--intro-height);
+  margin-inline: calc(var(--intro-bleed) * -1);
+  width: calc(var(--intro-logo) + var(--intro-bleed) * 2);
+  overflow: hidden;
+}
+
+.ui-intro > img {
+  position: absolute;
+  top: var(--intro-image-top);
+  left: var(--intro-image-left);
+  width: var(--intro-image-width);
+  max-width: none;
+  height: auto;
+}
+
+.ui-intro > video {
+  position: absolute;
+  top: var(--intro-video-top);
+  left: var(--intro-video-left);
+  width: var(--intro-video-width);
+  max-width: none;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Mientras nadie decide, el logo espera un momento para no asomar antes que el video. Sin JavaScript aparece solo. */
+@media (prefers-reduced-motion: no-preference) {
+  .ui-intro:not([data-intro]) > img {
+    animation: ui-fade-in 1ms 400ms backwards;
+  }
+}
+
+.ui-intro[data-intro="video"] > img {
+  opacity: 0;
+}
+
+.ui-intro[data-intro="video"] > video {
+  visibility: visible;
+}
+
+/*
+ * Tablero. Las casillas cerradas las pinta la rejilla, una sola vez, como patrón repetido; cada casilla
+ * solo pinta cuando cambia. --cell va en px enteros y, en escritorio, múltiplo de 4.
+ * Nada de gap, border-radius ni transiciones en las casillas: recortan la zona de clic o retrasan la jugada.
+ */
+.ui-board {
+  display: grid;
+  width: max-content;
+  background: var(--tile-closed) 0 0 / var(--cell) var(--cell);
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.ui-cell {
+  display: grid;
+  place-items: center;
+  width: var(--cell);
+  height: var(--cell);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: calc(var(--cell) * 0.5);
+  font-weight: 600;
+  line-height: 1;
+}
+
+@media (hover: hover) {
+  .ui-cell:not([data-open], :disabled, [aria-disabled="true"]):hover {
+    background: var(--tile-hover) 0 0 / 100% 100%;
+  }
+}
+
+.ui-cell:not([data-open], :disabled, [aria-disabled="true"]):active {
+  background: var(--color-page) var(--tile-pressed) 0 0 / 100% 100%;
+}
+
+.ui-cell[data-open] {
+  border: 1px solid var(--color-page);
+  background: var(--color-floor);
+}
+
+.ui-cell:focus-visible {
+  outline-offset: -2px;
+}
