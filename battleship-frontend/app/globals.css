@@ -120,6 +120,8 @@ input:-webkit-autofill:active {
 @layer base {
   .font-display {
     font-family: var(--font-pixel), var(--font-geist-mono), monospace;
+    /* Its "fl" ligature reads as an A: "flota" became "Aota". */
+    font-variant-ligatures: none;
   }
 
   .font-mono {
@@ -378,11 +380,45 @@ input:-webkit-autofill:active {
     animation: nightly-jolt 300ms var(--night-ease-snap) 90ms both;
   }
 
+  /* Waiting for an answer: the label and the size stay, a line runs below. */
+  .nightly-button[aria-busy="true"] {
+    position: relative;
+    overflow: hidden;
+    cursor: progress;
+  }
+
+  .nightly-button[aria-busy="true"]::after {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: currentColor;
+    content: "";
+    animation: nightly-pending 1s var(--night-ease) infinite alternate;
+    transform-origin: left center;
+  }
+
+  .nightly-dialog {
+    width: min(28rem, calc(100vw - 2rem));
+    margin: auto;
+  }
+
+  .nightly-dialog::backdrop {
+    background: rgba(6, 6, 6, 0.82);
+  }
+
   /* ---------- Battleship board: sonar plate ---------- */
   .nightly-board {
     --night-tick: rgba(138, 199, 255, 0.5);
     position: relative;
     isolation: isolate;
+    /* Marks and coordinates follow the size of the board, not the window. */
+    container-type: inline-size;
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    padding: 2px 5px 5px 2px;
     border: 1px solid rgba(138, 199, 255, 0.16);
     background-color: rgba(7, 8, 9, 0.94);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035), 0 20px 70px -52px rgba(138, 199, 255, 0.4);
@@ -402,21 +438,40 @@ input:-webkit-autofill:active {
     z-index: -1;
   }
 
+  .nightly-board-row {
+    display: grid;
+    grid-template-columns: minmax(0, 0.5fr) repeat(10, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .nightly-board-axis {
+    display: grid;
+    place-items: center;
+    color: #8fa9bd;
+    font-family: var(--font-geist-mono), monospace;
+    font-size: clamp(8px, 2.4cqi, 11px);
+    line-height: 1.7;
+  }
+
   .nightly-cell {
     position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
     width: 100%;
-    height: auto;
+    min-width: 0;
     aspect-ratio: 1;
-    border-radius: 4px;
+    border-radius: clamp(2px, 0.8cqi, 4px);
     border: 1px solid rgba(255, 255, 255, 0.08);
     background: #10202d;
     color: var(--night-faint);
     font-family: var(--font-geist-mono), monospace;
-    font-size: 0.83rem;
+    font-size: clamp(9px, 5cqi, 24px);
     font-weight: 700;
+    line-height: 1;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
     transition:
       border-color var(--night-dur-fast) var(--night-ease),
       background-color var(--night-dur-fast) var(--night-ease),
@@ -424,25 +479,33 @@ input:-webkit-autofill:active {
       box-shadow var(--night-dur-fast) var(--night-ease);
   }
 
+  .nightly-cell:focus-visible {
+    z-index: 2;
+    outline-offset: 1px;
+  }
+
   .nightly-cell[data-interactive="true"] {
+    border-color: rgba(138, 199, 255, 0.42);
     cursor: crosshair;
   }
 
-  .nightly-cell[data-interactive="true"]:hover {
-    border-color: rgba(185, 249, 90, 0.7);
-    background: rgba(185, 249, 90, 0.12);
-    box-shadow: inset 0 0 0 1px rgba(185, 249, 90, 0.22);
-    color: var(--night-accent-strong);
+  @media (hover: hover) {
+    .nightly-cell[data-interactive="true"]:hover:not(.nightly-cell-fits, .nightly-cell-clash) {
+      border-color: rgba(185, 249, 90, 0.7);
+      background-color: rgba(185, 249, 90, 0.12);
+      box-shadow: inset 0 0 0 1px rgba(185, 249, 90, 0.22);
+      color: var(--night-accent-strong);
+    }
   }
 
   .nightly-cell[data-interactive="true"]:active {
-    background: rgba(185, 249, 90, 0.22);
+    background-color: rgba(185, 249, 90, 0.22);
     box-shadow: inset 0 0 0 2px rgba(185, 249, 90, 0.45);
   }
 
   .nightly-cell-hit {
     border-color: rgba(255, 95, 105, 0.65);
-    background: rgba(255, 95, 105, 0.18);
+    background: rgba(255, 95, 105, 0.24);
     color: #ffd4d7;
   }
 
@@ -450,7 +513,7 @@ input:-webkit-autofill:active {
   .nightly-cell-sunk {
     border-color: rgba(255, 95, 105, 0.9);
     background:
-      repeating-linear-gradient(135deg, rgba(255, 95, 105, 0.32) 0 3px, rgba(255, 95, 105, 0.14) 3px 6px);
+      repeating-linear-gradient(135deg, rgba(255, 95, 105, 0.62) 0 3px, rgba(255, 95, 105, 0.36) 3px 6px);
     color: #fff0f1;
   }
 
@@ -485,12 +548,281 @@ input:-webkit-autofill:active {
     color: #d7edff;
   }
 
-  .nightly-cell-placement-blocked {
+  /* The last shot stays marked until there is another one. */
+  .nightly-cell[data-last="true"] {
+    z-index: 1;
+    box-shadow: 0 0 0 1px var(--night-bg), 0 0 0 3px var(--night-text);
+  }
+
+  .nightly-cell[data-pending="true"] {
+    z-index: 1;
+    border: 2px dashed var(--night-accent);
+    background: rgba(185, 249, 90, 0.18);
+  }
+
+  /* Placing the fleet. */
+  .nightly-cell-near {
     border-color: rgba(255, 255, 255, 0.055);
     background:
-      linear-gradient(135deg, transparent 43%, rgba(255, 255, 255, 0.07) 44%, rgba(255, 255, 255, 0.07) 56%, transparent 57%),
+      linear-gradient(135deg, transparent 43%, rgba(255, 255, 255, 0.09) 44%, rgba(255, 255, 255, 0.09) 56%, transparent 57%),
       rgba(10, 10, 9, 0.72);
-    color: #5f5f58;
+  }
+
+  .nightly-cell.nightly-cell-fits {
+    border-color: var(--night-success);
+    background: rgba(141, 240, 176, 0.34);
+  }
+
+  .nightly-cell.nightly-cell-clash {
+    border-color: var(--night-danger);
+    background: repeating-linear-gradient(135deg, rgba(255, 95, 105, 0.5) 0 2px, rgba(255, 95, 105, 0.16) 2px 6px);
+  }
+
+  .nightly-cell.nightly-cell-over {
+    border-color: var(--night-accent);
+    cursor: grab;
+  }
+
+  /* One bar per ship: full while afloat, hollow once sunk. */
+  .fleet-bars {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+
+  .fleet-bars > span {
+    width: calc(var(--size) * 0.5rem + (var(--size) - 1) * 1px);
+    height: 0.5rem;
+    border-radius: 2px;
+    background: #d7edff;
+  }
+
+  .fleet-bars > span[data-sunk] {
+    background: none;
+    box-shadow: inset 0 0 0 1px #7f8d98;
+  }
+
+  /* ---------- A match: the rival's sea, the clock, your fleet ---------- */
+  .battle {
+    display: grid;
+    gap: 0.625rem;
+  }
+
+  .battle-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: end;
+    gap: 0.5rem;
+  }
+
+  .battle-name {
+    display: grid;
+    gap: 0.375rem;
+  }
+
+  .battle-name[data-end] {
+    justify-items: end;
+    text-align: right;
+  }
+
+  .battle-name[data-end] .fleet-bars {
+    justify-content: flex-end;
+  }
+
+  .battle-name-long {
+    display: none;
+  }
+
+  .battle-status {
+    display: grid;
+    justify-items: center;
+    max-width: 9rem;
+  }
+
+  .battle-status > * {
+    grid-area: 1 / 1;
+  }
+
+  .battle-face,
+  .battle-news {
+    display: grid;
+    justify-items: center;
+    align-content: end;
+    text-align: center;
+    text-wrap: balance;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .battle-big {
+    font-family: var(--font-geist-mono), monospace;
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.04em;
+    overflow-wrap: normal;
+  }
+
+  .battle-big[data-outcome="win"] { color: var(--night-accent); }
+  .battle-big[data-outcome="loss"] { color: #ff8b92; }
+
+  .battle-body {
+    display: grid;
+    grid-template-columns: minmax(0, 13fr) minmax(0, 12fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "rival rival"
+      "own line"
+      "own actions";
+    gap: 0.625rem 0.75rem;
+  }
+
+  .battle-rival {
+    grid-area: rival;
+    justify-self: center;
+    width: min(100%, 31.5rem);
+  }
+
+  .battle-own { grid-area: own; }
+
+  .battle-line {
+    grid-area: line;
+    min-height: 3em;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  .battle-actions {
+    grid-area: actions;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    gap: 0.5rem;
+  }
+
+  .battle-extra {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .battle[data-turn="mine"] .battle-rival .nightly-board {
+    border-color: rgba(185, 249, 90, 0.5);
+  }
+
+  /* Someone watching has no board to touch: both share the width. */
+  .battle[data-view="watch"] .battle-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+    grid-template-areas:
+      "rival own"
+      "line line"
+      "actions actions";
+  }
+
+  @media (min-width: 900px), (min-width: 640px) and (orientation: landscape) {
+    .battle {
+      /* Up to 48 px a square, less when the window is short or narrow. */
+      --sea: min(31.5rem, 50vw - 6.5rem, max(18rem, 100dvh - 18.5rem));
+      grid-template-columns: var(--sea) minmax(8.5rem, 11rem) var(--sea);
+      grid-template-areas:
+        "rival-name status own-name"
+        "rival . own"
+        "line line actions";
+      justify-content: center;
+      gap: 0.75rem 0;
+    }
+
+    .battle-head,
+    .battle-body { display: contents; }
+
+    .battle-name { grid-area: rival-name; align-self: end; }
+    .battle-name[data-end] { grid-area: own-name; justify-items: start; text-align: left; }
+    .battle-name[data-end] .fleet-bars { justify-content: flex-start; }
+    .battle-name h2 { font-size: 1.125rem; }
+    .battle-name-long { display: inline; }
+    .battle-name-short { display: none; }
+    .battle-status { grid-area: status; align-self: end; justify-self: center; max-width: 10rem; }
+    .battle-face, .battle-news { font-size: 0.875rem; }
+    .battle-big { font-size: 2.125rem; }
+    .battle-rival { width: 100%; }
+    .battle-line { min-height: 2.75rem; padding-right: 1rem; }
+    .battle-actions { justify-content: flex-end; }
+    .battle-extra { grid-column: 1 / -1; grid-template-columns: subgrid; }
+    .battle-history { grid-column: 3; }
+    .fleet-bars > span { width: calc(var(--size) * 0.625rem + (var(--size) - 1) * 2px); }
+  }
+
+  /* ---------- Placing the fleet ---------- */
+  .placement {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .placement-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .placement-board {
+    justify-self: center;
+    width: min(100%, 31.5rem);
+  }
+
+  .placement-tools {
+    display: grid;
+    align-content: start;
+    gap: 0.75rem;
+  }
+
+  .placement-ships {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+
+  .placement-ships button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.3rem 0.625rem;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: var(--night-radius-sm);
+    font-size: 0.875rem;
+    line-height: 1.2;
+    text-align: left;
+  }
+
+  .placement-ships button:not(:disabled):hover { border-color: rgba(185, 249, 90, 0.5); }
+  .placement-ships button[aria-pressed="true"] { border-color: var(--night-accent); background: rgba(185, 249, 90, 0.1); }
+  .placement-ships button:disabled { border-color: rgba(255, 255, 255, 0.08); color: var(--night-muted); }
+  .placement-ships .fleet-bars { flex-wrap: nowrap; }
+
+  .placement-hint {
+    min-height: 3.9rem;
+    color: var(--night-muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  @media (min-width: 900px), (min-width: 640px) and (orientation: landscape) {
+    .placement {
+      --sea: min(31.5rem, 50vw - 2rem, max(18rem, 100dvh - 12.5rem));
+      grid-template-columns: var(--sea) minmax(0, 32rem);
+      justify-content: center;
+      gap: 1rem 3rem;
+    }
+
+    .placement-title { grid-column: 1 / -1; }
+    .placement-board { width: 100%; }
+    .placement-tools { gap: 1rem; padding-top: 1rem; }
+    .placement-ships { grid-template-columns: minmax(0, 1fr); }
   }
 }
 
@@ -577,6 +909,11 @@ input:-webkit-autofill:active {
   50% {
     opacity: 1;
   }
+}
+
+@keyframes nightly-pending {
+  from { transform: scaleX(0.15); }
+  to { transform: none; }
 }
 
 @keyframes nightly-impact-ring {
@@ -674,10 +1011,8 @@ input:-webkit-autofill:active {
   border-color: var(--night-accent);
   background: #171d16;
 }
-.nightly-cell { min-width: 0; line-height: 1; }
 @media (max-width: 420px) {
   .nightly-frame { padding: .75rem; }
-  .nightly-cell { font-size: .75rem; border-radius: 2px; }
   header nav .nightly-button { padding-inline: .45rem; font-size: .62rem; }
 }
 

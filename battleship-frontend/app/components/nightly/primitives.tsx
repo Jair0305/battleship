@@ -192,17 +192,27 @@ export function GameCard({
 export function GameButton({
   variant = "primary",
   size = "md",
+  pending = false,
   className,
   children,
+  onClick,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: NightlyVariant;
   size?: NightlySize;
+  /** Waiting for the answer: same size, label and focus, but it does nothing. */
+  pending?: boolean;
 }) {
   return (
     <button
       type={props.type ?? "button"}
       className={cn(gameButtonClassName(variant, size), className)}
+      aria-busy={pending || undefined}
+      aria-disabled={pending || undefined}
+      onClick={(event) => {
+        if (pending) event.preventDefault();
+        else onClick?.(event);
+      }}
       {...props}
     >
       {children}
@@ -212,7 +222,7 @@ export function GameButton({
 
 export function gameButtonClassName(variant: NightlyVariant = "primary", size: NightlySize = "md") {
   return cn(
-    "nightly-button inline-flex min-h-9 items-center justify-center gap-2 rounded-night-sm border font-mono text-xs font-semibold uppercase tracking-[0.13em] disabled:cursor-not-allowed disabled:opacity-40",
+    "nightly-button inline-flex min-h-11 items-center justify-center gap-2 rounded-night-sm border font-mono text-xs font-semibold uppercase tracking-[0.13em] disabled:cursor-not-allowed disabled:opacity-40",
     buttonSizeClass(size),
     variant === "primary" && "nightly-button-key border-night-accent/60 bg-night-accent text-night-accent-ink hover:bg-night-accent-strong",
     variant === "secondary" && "border-white/10 bg-[#171713] text-night-text shadow-night-inner hover:border-night-accent/45 hover:text-night-accent",
