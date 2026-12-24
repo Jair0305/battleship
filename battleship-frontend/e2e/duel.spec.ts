@@ -36,12 +36,20 @@ test("two people find each other, fight, play again and one leaves", async ({ jo
   const shot = await shootAnywhere(first);
   await expect(cell(ownFleet(second), shot)).toHaveAccessibleName(/último tiro/);
 
+  // On the phone the chat is closed: a message is counted and moves no button.
+  const giveUp = bruno.getByRole("button", { name: "Rendirse" });
+  const before = await giveUp.boundingBox();
+  await alba.getByLabel("Mensaje").fill("Suerte");
+  await alba.getByRole("button", { name: "Enviar" }).click();
+  await expect(bruno.getByRole("button", { name: "Chat 1 sin leer" })).toBeVisible();
+  expect(await giveUp.boundingBox()).toEqual(before);
+
   // A guest who reloads is still in the match.
   await alba.reload();
   await expect(rivalSea(alba)).toBeVisible();
   await expect(alba.locator(".battle-name").first()).toContainText("bruno");
 
-  await bruno.getByRole("button", { name: "Rendirse" }).tap();
+  await giveUp.tap();
   await expect(bruno.getByRole("dialog")).toContainText("alba gana la partida.");
   await bruno.getByRole("dialog").getByRole("button", { name: "Rendirse" }).tap();
   await expect(marker(bruno)).toContainText("Perdiste");

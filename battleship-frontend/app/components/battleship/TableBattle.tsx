@@ -73,12 +73,15 @@ export function TableBattle({
         <>
           <BattleTool panel="historial" open={showHistory} onToggle={() => setShowHistory(!showHistory)}>Historial</BattleTool>
           <BattleTool panel="chat" open={showChat} onToggle={() => setShowChat(!showChat)}>
-            Chat
-            {!showChat && chat.unread > 0 && (
-              <span className="rounded-night-sm bg-night-accent px-1.5 tracking-normal text-night-accent-ink">
-                {chat.unread}<span className="sr-only"> sin leer</span>
-              </span>
-            )}
+            <span className="relative">
+              Chat{" "}
+              {/* Beside the label without taking room: a message must not move the buttons. */}
+              {!showChat && chat.unread > 0 && (
+                <span className="absolute left-full top-1/2 ml-1 -translate-y-1/2 rounded-night-sm bg-night-accent px-1.5 tracking-normal text-night-accent-ink">
+                  {chat.unread}<span className="sr-only"> sin leer</span>
+                </span>
+              )}
+            </span>
           </BattleTool>
         </>
       )}
