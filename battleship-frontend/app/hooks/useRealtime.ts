@@ -1,57 +1,52 @@
-'use client'
+"use client";
 
-import { useEffect, useEffectEvent, useState } from 'react'
-import SockJS from 'sockjs-client'
-import { Client, type IMessage } from '@stomp/stompjs'
-import { realtimeUrl } from '../lib/api'
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import { errorText } from "../lib/api";
+import { oneAtATime } from "../lib/oneAtATime";
+import { isOffline, listen, subscribeOffline } from "../lib/realtime";
 
-type SubscriptionSpec = {
-  topic: string | null | undefined
-  onMessage: (message: IMessage) => void
+/**
+ * Hears `topics` while the component is on the page. `onSync` reads everything again: at the start
+ * and whenever a message may have been lost. Returns whether the live connection has been down for a while.
+ */
+export function useRealtime(
+  topics: string[],
+  onMessage: (topic: string, body: string) => void,
+  onSync: () => void,
+) {
+  const deliver = useEffectEvent(onMessage);
+  const sync = useEffectEvent(onSync);
+  const key = topics.join(" ");
+  useEffect(() => listen({
+    topics: key.split(" "),
+    onMessage: (topic, body) => deliver(topic, body),
+    onSync: () => sync(),
+  }), [key]);
+  return useSyncExternalStore(subscribeOffline, isOffline, () => false);
 }
 
-export function useRealtime(subscriptions: SubscriptionSpec[], onResync?: () => void) {
-  const [connectedKey, setConnectedKey] = useState('')
-  const topics = subscriptions.map(sub => sub.topic).filter(Boolean).join('|')
-  const deliver = useEffectEvent((topic: string, message: IMessage) => {
-    subscriptions.find(sub => sub.topic === topic)?.onMessage(message)
-  })
-  const refresh = useEffectEvent(() => onResync?.())
-
+/**
+ * Something the server announces in `topic` when it changes. `load` must always be the same function.
+ * With `everyMs` it is also read from time to time, for the changes that are not announced.
+ */
+export function useLiveData<T>(topic: string, load: () => Promise<T>, everyMs?: number) {
+  const [data, setData] = useState<T | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [reload] = useState(() => oneAtATime(async () => {
+    try {
+      setData(await load());
+      setProblem(null);
+    } catch (error) {
+      setProblem(errorText(error));
+    }
+  }));
+  const offline = useRealtime([topic], reload, reload);
   useEffect(() => {
-    if (!topics) return
-    let disposed = false
-    const disconnected = () => { if (!disposed) setConnectedKey('') }
-    const resync = () => {
-      if (!disposed && document.visibilityState === 'visible') refresh()
-    }
-    const client = new Client({
-      // STOMP calls the factory again after every disconnect. SockJS sockets
-      // cannot be opened a second time.
-      webSocketFactory: () => new SockJS(realtimeUrl()) as WebSocket,
-      reconnectDelay: 3000,
-      onConnect: () => {
-        if (disposed) return
-        for (const topic of topics.split('|')) {
-          client.subscribe(topic, message => { if (!disposed) deliver(topic, message) })
-        }
-        setConnectedKey(topics)
-        resync()
-      },
-      onDisconnect: disconnected,
-      onStompError: disconnected,
-      onWebSocketClose: disconnected,
-    })
-    document.addEventListener('visibilitychange', resync)
-    window.addEventListener('online', resync)
-    client.activate()
-    return () => {
-      disposed = true
-      document.removeEventListener('visibilitychange', resync)
-      window.removeEventListener('online', resync)
-      void client.deactivate()
-    }
-  }, [topics])
-
-  return Boolean(topics) && connectedKey === topics
+    if (!everyMs) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void reload();
+    }, everyMs);
+    return () => clearInterval(timer);
+  }, [everyMs, reload]);
+  return { data, problem, offline };
 }

@@ -1,38 +1,20 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { getStoredSession } from "../lib/api";
-import type { SessionUser } from "../lib/types";
+import { parseSession, rawSession, sessionNotice, subscribeSession } from "../lib/session";
 
-function subscribeSession(listener: () => void) {
-  window.addEventListener("bship:session", listener);
-  window.addEventListener("storage", listener);
-  return () => {
-    window.removeEventListener("bship:session", listener);
-    window.removeEventListener("storage", listener);
-  };
+function subscribe(listener: () => void) {
+  // The page knows the session by now, so it no longer needs the mark that hid the entry (see layout.tsx).
+  delete document.documentElement.dataset.session;
+  return subscribeSession(listener);
 }
 
-function sessionSnapshot() {
-  if (typeof window === "undefined") return null;
-  const session = getStoredSession();
-  return session ? JSON.stringify(session) : null;
-}
-
-function serverSessionSnapshot() {
-  return null;
-}
-
+/** Who is playing in this tab, or null. The server never knows: it renders as if there was nobody. */
 export function useSessionUser() {
-  const raw = useSyncExternalStore(subscribeSession, sessionSnapshot, serverSessionSnapshot);
+  const raw = useSyncExternalStore(subscribe, rawSession, () => null);
+  return useMemo(() => parseSession(raw), [raw]);
+}
 
-  return useMemo<SessionUser | null>(() => {
-    if (!raw) return null;
-    try {
-      const parsed = JSON.parse(raw) as SessionUser;
-      return parsed.guest || parsed.token ? parsed : null;
-    } catch {
-      return null;
-    }
-  }, [raw]);
+export function useSessionNotice() {
+  return useSyncExternalStore(subscribe, sessionNotice, () => null);
 }
