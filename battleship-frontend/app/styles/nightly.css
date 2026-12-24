@@ -23,9 +23,9 @@
   --color-red-400: #ff5a66;
   --color-green-400: #6edb8f;
   --color-blue-400: #62b6ff;
-  --color-blue-950: #10222f;
+  --color-blue-950: #163a54;
   --color-orange-400: #ff9a4d;
-  --color-orange-950: #2b1c10;
+  --color-orange-950: #4d2c12;
 
   /* 2. Semánticos. Son los que lee el código de producto. */
   --color-page: var(--color-gray-950); /* fondo de todo */
@@ -73,7 +73,7 @@
   --leading-body: 1.5;
   --leading-title: 1.15;
   --tracking-title: -0.02em; /* desde 20 */
-  --tracking-display: -0.03em; /* más cerrado, las dos "t" de Battleship se tocan */
+  --tracking-display: -0.02em; /* más cerrado, queda una costura entre las dos "t" de Battleship */
   --optical-display: -0.08em; /* el aire propio de la "B", para que caiga a plomo con el logo */
 
   /* Medidas de página */
@@ -119,12 +119,12 @@
   --tile-pressed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='1.5' y='1.5' rx='20%25' width='100%25' height='100%25' style='width:calc(100%25 - 3px);height:calc(100%25 - 3px)' fill='%23161616' stroke='%233d3d3d'/%3E%3C/svg%3E");
 
   /*
-   * Animación de entrada. Todo sale del ancho del logo visible. En el video de 1920x1080 el logo final
-   * ocupa 1360 px, de 280 a 1640; se recorta el 16 % de arriba y el 14 % de abajo.
+   * Animación de entrada. Todo sale del ancho del logo visible. En el video, el logo final ocupa del 14.6 %
+   * al 85.4 % del ancho; se recorta el 16 % de arriba y el 14 % de abajo.
    */
   --intro-logo: min(300px, 100vw - 2 * var(--page-gutter));
   --intro-height: calc(var(--intro-logo) * 0.5559);
-  --intro-bleed: calc(var(--intro-logo) * 0.02); /* un cuadro de la animación se sale 7 px por la izquierda */
+  --intro-bleed: calc(var(--intro-logo) * 0.02); /* un cuadro de la animación se sale casi un 2 % por la izquierda */
   --intro-video-width: calc(var(--intro-logo) * 1.41176);
   --intro-video-top: calc(var(--intro-logo) * -0.12706);
   --intro-video-left: calc(var(--intro-logo) * -0.20588 + var(--intro-bleed));

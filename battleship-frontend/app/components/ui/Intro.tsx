@@ -70,7 +70,7 @@ export function Intro({ className }: { className?: string }) {
   return (
     <div className={cx("ui-intro", className)} suppressHydrationWarning>
       <img src="/brand/logo.svg" alt="NightlyGames" width={1663} height={260} fetchPriority="high" />
-      <video src="/brand/intro.mp4" width={1920} height={1080} muted playsInline preload="none" disablePictureInPicture disableRemotePlayback aria-hidden="true" tabIndex={-1} />
+      <video src="/brand/intro.mp4" width={1280} height={720} muted playsInline preload="none" disablePictureInPicture disableRemotePlayback aria-hidden="true" tabIndex={-1} />
       <script
         type={typeof window === "undefined" ? "text/javascript" : "text/plain"}
         suppressHydrationWarning

@@ -1,5 +1,5 @@
 file	status	sha256	note
-app/styles/nightly.css	shared	c265c2c65b29fe47a97ed79d7eafb48b712640e57eec1d74df11a811a697e941	tile-line sube a #636363: 3.14 a 1 junto al piso
+app/styles/nightly.css	shared	c1e3933c8e605cd88dae5f8c46704d48a2321505527bd7c7210789db42b38281	Territorio más claro (1.59 y 1.51 contra el piso) y tracking de display a -0.02em, sin costura entre las dos t
 tailwind.nightly.ts	shared	537c56ce8c61e17d8fe206aa93d464713808a97e627c682c5a546f80d0bdb56f	
 app/components/ui/AccessPanel.tsx	shared	0adb42caa6f695a22e0bba9f94496fd731813e158719b2278290840b3a38e2ff	
 app/components/ui/Brand.tsx	shared	f9280e8b29f911aeebe38c8193ab9544e8eb3ba717063082c75ef0b84e2c48ea	
@@ -12,7 +12,7 @@ app/components/ui/Feedback.tsx	shared	465a00cd79505d4bf06698372ceaa950388efab416
 app/components/ui/Field.tsx	shared	84954015920d8de8906070634e92dd938dca4a088469e5f27812554bb1c187a0	
 app/components/ui/icons.tsx	shared	fa0dba94573ce297ea663aa37b3e79e197a20b40d184a30bc1a94fe084f95b07	
 app/components/ui/index.ts	shared	64baa961ef67ade5c433d9a06a13673f13304f0c95598f9ae2553b0856c1cbb1	
-app/components/ui/Intro.tsx	shared	411968206f78e18a590f8a4fa866de143efe2b0c5344e4f64a229a0659de5e99	
+app/components/ui/Intro.tsx	shared	3a106a0828ad50d1e4b742843813ea6dfaee33f8e756883d98331d68d524a568	El video mide 1280x720
 app/components/ui/List.tsx	shared	d3e0739b7c83d31aa9a46b8155ff8808471774fbf56dfd9b8e246250e0516032	
 app/components/ui/Notice.tsx	shared	109d26a969e6d74cc7b0500eda5445b09616dd19b350cc2a639935f09030375c	
 app/components/ui/Segmented.tsx	shared	4a600c05b44a74d080476485568a699868db77daec6511f61de1f27fce9075eb	
@@ -25,7 +25,7 @@ scripts/check-system.mjs	shared	14074c29820491376e39bc062c48fdff7fff00c2102e82d2
 scripts/oklch.mjs	shared	6a4d45d28dd0aba833a56ac43e9ab38d6cece263bd98b142470a82ff4b795d13	Copia de la skill build-design-system
 public/brand/icon-192.png	shared	3325ccf2ebf582790abe8f66e01bfd567f03154898c4ded43d934eadda10bace	Archivo de marca, sin modificar
 public/brand/icon-512.png	shared	6668251ffd463e468883b62d1c2f6daaa574796a9aa221752684cf8d8e15fd3d	Archivo de marca, sin modificar
-public/brand/intro.mp4	shared	6916e9d50f492e8e76ccd31edeccc20e16f9f21c25f381a92eb2c6d466aaabfa	Archivo de marca, sin modificar
+public/brand/intro.mp4	shared	3ef1858e79162b4ea60c1148e492353f85e576ea9a50bfa283f1b24c78a44046	Animación de Diego a 1280x720, con el índice al inicio
 public/brand/logo.svg	shared	fa54911bcea8a2db3e126f668baa929fc79dacb73f2101aeca711950c6c1f4df	Archivo de marca, sin modificar
 public/brand/tile-small.svg	shared	5ed0773e49d65f0e0dd29132e63214b3d87bef498758de266dae88cca31e489a	Archivo de marca, sin modificar
 public/brand/tile.svg	shared	718d422133f196605fd2ebd102cf7f371bc14278b6828def1a0e38f2438e28a8	Archivo de marca, sin modificar
