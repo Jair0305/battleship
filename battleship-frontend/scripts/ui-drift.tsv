@@ -1,23 +1,27 @@
 file	status	sha256	note
-app/styles/nightly.css	shared	c1e3933c8e605cd88dae5f8c46704d48a2321505527bd7c7210789db42b38281	Territorio más claro (1.59 y 1.51 contra el piso) y tracking de display a -0.02em, sin costura entre las dos t
-tailwind.nightly.ts	shared	537c56ce8c61e17d8fe206aa93d464713808a97e627c682c5a546f80d0bdb56f	
+app/styles/nightly.css	shared	63fdd0f688d43494e0c1dfe343837997908fbf32f629dbba7c2b560a43e672d9	Se agrega --section-gap, el aire entre una sección y otra
+tailwind.nightly.ts	shared	22a00d421ef54dc93824482b733cf196e1ad59e122c21bf7529c1171bf1952be	Se agrega la medida section
 app/components/ui/AccessPanel.tsx	shared	0adb42caa6f695a22e0bba9f94496fd731813e158719b2278290840b3a38e2ff	
 app/components/ui/Brand.tsx	shared	f9280e8b29f911aeebe38c8193ab9544e8eb3ba717063082c75ef0b84e2c48ea	
 app/components/ui/Button.tsx	shared	890a0a7a1672f58351c2232a583986051a8033ee0a86f0577fe220cac5788d38	
 app/components/ui/Card.tsx	shared	5c39d84fea4ce5e0b45425efb6dd87e4b5644399644695c06aca6294b5e5bbf3	
 app/components/ui/cx.ts	shared	3194b6800eb67253a393658cd7087677ef71e20f8171d30af461512c16fd13f4	
-app/components/ui/Dialog.tsx	shared	a4894894358eec614c8a9c79361679e34512a58e42548c4f3462fc56cfd995ad	
+app/components/ui/Dialog.tsx	shared	9b07ccbdfe0394d1b1861792bdda8b588d670ed3a4358557005843afbe496acc	Si quien lo abrió ya no está, el foco va a la sección donde estaba
 app/components/ui/EntryLayout.tsx	shared	41ce381f6d06a1cd5feb3dcf60a5551dba3a0cf6ded68cb4469a5aace27b6624	
-app/components/ui/Feedback.tsx	shared	465a00cd79505d4bf06698372ceaa950388efab416ef8733b8ad04fa7856fbbf	
-app/components/ui/Field.tsx	shared	84954015920d8de8906070634e92dd938dca4a088469e5f27812554bb1c187a0	
+app/components/ui/Feedback.tsx	shared	90e9d7b1566c3660e6a483aa9c7f835947d96c4ae9f996f5c769dd0c29b14167	Empty ya no trae aire propio arriba y abajo: lo pone quien lo contiene
+app/components/ui/Field.tsx	shared	c63bd46982c21cbf45a4d0d1735cef5008ca576f7de6ef81a57fb5f525161455	Acepta Segmented y anuncia la ayuda que cambia con lo elegido
+app/components/ui/fieldLink.ts	shared	16f2d28fe22355a46388f800b2aada234a61985212bb60a7793e6080d084cddf	Lo que Field le pasa al control que lleva dentro
 app/components/ui/icons.tsx	shared	fa0dba94573ce297ea663aa37b3e79e197a20b40d184a30bc1a94fe084f95b07	
-app/components/ui/index.ts	shared	64baa961ef67ade5c433d9a06a13673f13304f0c95598f9ae2553b0856c1cbb1	
+app/components/ui/index.ts	shared	28cf365fdffc1c5b7c5f2b1abc20d7655c5264a5e248d32aa64045025a54a407	Exporta Section, Table y TextLink
 app/components/ui/Intro.tsx	shared	3a106a0828ad50d1e4b742843813ea6dfaee33f8e756883d98331d68d524a568	El video mide 1280x720
-app/components/ui/List.tsx	shared	d3e0739b7c83d31aa9a46b8155ff8808471774fbf56dfd9b8e246250e0516032	
+app/components/ui/List.tsx	shared	6310073e2452854fc775d8623e0793b24d4a45f551ecaf07d1d3b676bfac5250	Marca la fila de quien mira y empieza a ras, sin aire propio en las orillas
 app/components/ui/Notice.tsx	shared	109d26a969e6d74cc7b0500eda5445b09616dd19b350cc2a639935f09030375c	
-app/components/ui/Segmented.tsx	shared	4a600c05b44a74d080476485568a699868db77daec6511f61de1f27fce9075eb	
+app/components/ui/Section.tsx	shared	7139b36994036027eac707525878a454d86d5418b6bb97c4548564cf66432cd7	Un título y lo suyo
+app/components/ui/Segmented.tsx	shared	3df8a5be491022d078137c497fb4df8caadf7fa74ce1d45dd810ff44daae3e49	Se une a Field y admite disabled, en todo el grupo o en una opción
 app/components/ui/SiteFooter.tsx	shared	0cc84caa321d35935bdea484dcc9990de6e40db389db1aae6e74484f9169f324	
 app/components/ui/SiteHeader.tsx	shared	b0727fcd38f5b86282edda7cc161db51002268c0c8f100a4944d8a23be37488f	
+app/components/ui/Table.tsx	shared	016ef40ddf2ad98fae6d6db69809faac6fde0b8ba056d73b72440e628888f4bd	Cifras que se comparan por columna
+app/components/ui/TextLink.tsx	shared	0d661eefd667e453b44f71892ed0b322b4c88048fdf2f4a6cfd356ad99a84962	Enlace subrayado
 app/components/ui/Toast.tsx	shared	81233ad2305b8cc49da4bcafc75fd9d591910cfaff215c32bdab2c2e4521e78d	
 docs/design-system.md	shared	596c9efe5653f765f42f0d064ff7278841003f2f8a2758d25d544aeec00480c8	
 scripts/check-system.config.json	shared	20a901ac8c4bc6d6d6bdce8fd5236816f07c95b24b4f4513560e67acb277a5e0	

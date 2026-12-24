@@ -80,6 +80,7 @@
   --page-width: 1200px; /* cuenta los márgenes de los lados */
   --page-gutter: 16px;
   --header-height: 64px;
+  --section-gap: 48px; /* entre una sección y otra */
 
   /* Movimiento y capas */
   --duration-fast: 120ms; /* color y opacidad */

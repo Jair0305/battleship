@@ -56,6 +56,7 @@ const nightly: Partial<Config> = {
         segment: "var(--segment-height)",
         header: "var(--header-height)",
         gutter: "var(--page-gutter)",
+        section: "var(--section-gap)",
         card: "var(--card-pad)",
       },
       width: {

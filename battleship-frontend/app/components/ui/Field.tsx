@@ -1,21 +1,15 @@
 "use client";
 
-import { createContext, useContext, useId, type ComponentPropsWithRef, type ReactNode } from "react";
+import { isValidElement, useContext, useId, type ComponentPropsWithRef, type ReactNode } from "react";
 import { cx } from "./cx";
+import { FieldContext } from "./fieldLink";
 import { ChevronDownIcon } from "./icons";
-
-interface FieldLink {
-  id: string;
-  describedBy?: string;
-  invalid: boolean;
-}
-
-const FieldContext = createContext<FieldLink | null>(null);
+import { Segmented } from "./Segmented";
 
 export interface FieldProps {
   /** Siempre a la vista. */
   label: ReactNode;
-  /** Lo que hace falta saber antes de escribir. */
+  /** Lo que hace falta saber antes de escribir o elegir. Si cambia con lo elegido, se anuncia. */
   help?: ReactNode;
   /** Qué pasó y qué hacer. Marca el campo y queda unido a él. */
   error?: ReactNode;
@@ -23,17 +17,21 @@ export interface FieldProps {
   className?: string;
 }
 
-/** Une etiqueta, ayuda y error con el `TextInput` o `Select` que lleva dentro. */
+/** Une etiqueta, ayuda y error con el `TextInput`, `Select` o `Segmented` que lleva dentro. */
 export function Field({ label, help, error, children, className }: FieldProps) {
   const id = useId();
+  const labelId = `${id}-label`;
   const helpId = help ? `${id}-help` : undefined;
   const errorId = error ? `${id}-error` : undefined;
+  // `htmlFor` solo puede señalar un control. A un grupo de opciones lo nombra este texto, por su id.
+  const group = isValidElement(children) && children.type === Segmented;
+  const Label = group ? "span" : "label";
   return (
     <div className={cx("grid content-start gap-2", className)}>
-      <label htmlFor={id} className="justify-self-start text-small font-medium">{label}</label>
-      <FieldContext value={{ id, describedBy: cx(errorId, helpId) || undefined, invalid: Boolean(error) }}>{children}</FieldContext>
+      <Label id={labelId} htmlFor={group ? undefined : id} className="justify-self-start text-small font-medium">{label}</Label>
+      <FieldContext value={{ id, labelId, describedBy: cx(errorId, helpId) || undefined, invalid: Boolean(error) }}>{children}</FieldContext>
       {error && <p id={errorId} className="text-small text-danger">{error}</p>}
-      {help && <p id={helpId} className="text-small text-subtle">{help}</p>}
+      {help && <p id={helpId} aria-live="polite" className="text-small text-subtle">{help}</p>}
     </div>
   );
 }

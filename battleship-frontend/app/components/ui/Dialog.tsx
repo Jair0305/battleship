@@ -7,10 +7,12 @@ import { CloseIcon } from "./icons";
 
 const FOCUSABLE = "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex='-1'])";
 
+const isShown = (element: Element) => element.getClientRects().length > 0;
+
 /** El navegador deja salir el foco a su propia barra; aquí da la vuelta dentro del diálogo. */
 function keepFocusInside(event: KeyboardEvent<HTMLDialogElement>) {
   const dialog = event.currentTarget;
-  const stops = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(element => element.tabIndex >= 0 && element.getClientRects().length > 0);
+  const stops = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(element => element.tabIndex >= 0 && isShown(element));
   const first = stops[0];
   const last = stops[stops.length - 1];
   const edge = event.shiftKey ? first : last;
@@ -19,8 +21,31 @@ function keepFocusInside(event: KeyboardEvent<HTMLDialogElement>) {
   (event.shiftKey ? last : first).focus();
 }
 
+/** Las secciones, diálogos o páginas que rodean a un elemento, de dentro hacia fuera. */
+function placesAround(element: Element | null) {
+  const places: HTMLElement[] = [];
+  for (let next = element; next; next = next.parentElement) {
+    if (next instanceof HTMLElement && next.matches("section[aria-labelledby], dialog, main")) places.push(next);
+  }
+  return places;
+}
+
+/** Si quien abrió el diálogo desapareció con lo que se confirmó, el foco va a lo más cercano que siga ahí. */
+function recoverFocus(places: HTMLElement[]) {
+  // Sin a quién devolverlo, el navegador lo deja un momento en el diálogo ya cerrado y luego lo suelta.
+  const focused = document.activeElement;
+  if (focused && focused !== document.body && isShown(focused)) return;
+  const place = places.find(isShown);
+  if (!place) return;
+  if (!place.hasAttribute("tabindex")) {
+    place.tabIndex = -1;
+    place.addEventListener("blur", () => place.removeAttribute("tabindex"), { once: true });
+  }
+  place.focus({ preventScroll: true });
+}
+
 export interface DialogProps {
-  /** Déjalo montado y cambia `open`: así el foco vuelve a donde estaba. */
+  /** Déjalo montado y cambia `open`: así el foco vuelve a quien lo abrió o, si ya no está, a su sección. */
   open: boolean;
   onClose: () => void;
   title: string;
@@ -46,12 +71,17 @@ export function Dialog({ open, onClose, title, description, children, actions, c
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!open || !dialog) return;
+    const around = placesAround(document.activeElement);
     dialog.showModal();
     // En táctil, enfocar un campo abriría el teclado encima antes de poder leer nada.
     const wanted = initialFocus?.current;
     const opensKeyboard = wanted?.matches("input, textarea") && matchMedia("(pointer: coarse)").matches;
     (wanted && !opensKeyboard ? wanted : dialog).focus();
-    return () => dialog.close();
+    return () => {
+      // El navegador devuelve el foco a quien lo abrió. Se revisa después, cuando la página ya terminó de cambiar.
+      dialog.close();
+      queueMicrotask(() => recoverFocus(around));
+    };
   }, [open, initialFocus]);
 
   return (

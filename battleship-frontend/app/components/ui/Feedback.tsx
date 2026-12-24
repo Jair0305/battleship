@@ -31,7 +31,7 @@ export interface EmptyProps {
 
 export function Empty({ children, action, className }: EmptyProps) {
   return (
-    <div className={cx("grid justify-items-start gap-4 py-4", className)}>
+    <div className={cx("grid justify-items-start gap-4", className)}>
       <p className="text-subtle">{children}</p>
       {action}
     </div>
