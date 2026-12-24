@@ -5,6 +5,7 @@ import {
   CELLS,
   fleetToCells,
   fleetTypes,
+  hullSection,
   neighbors,
   placementStart,
   randomFleet,
@@ -66,6 +67,16 @@ test("ships are named for people and grouped by kind", () => {
     ["Destructores", 2, 3],
     ["Lanchas", 1, 4],
   ]);
+});
+
+test("each square of a ship knows which part of the hull it draws", () => {
+  const parts = (...cells: string[]) => cells.map((cell) => {
+    const { axis, bow, stern } = hullSection(cell, (other) => cells.includes(other));
+    return [cell, axis, bow && "bow", stern && "stern"].filter(Boolean).join(" ");
+  });
+  assert.deepEqual(parts("B2", "B3", "B4"), ["B2 h bow", "B3 h", "B4 h stern"]);
+  assert.deepEqual(parts("I10", "J10"), ["I10 v bow", "J10 v stern"]);
+  assert.deepEqual(parts("A1"), ["A1 h bow stern"]);
 });
 
 test("neighbours stay inside the board", () => {

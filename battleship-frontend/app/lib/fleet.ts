@@ -41,6 +41,21 @@ export function cellFrom(row: number, col: number) {
   return `${String.fromCharCode(65 + row)}${col + 1}`;
 }
 
+/** The part of a ship on one cell: the bow is its first square, at the left or at the top. */
+export type HullSection = { axis: "h" | "v"; bow: boolean; stern: boolean };
+
+/** Ships never touch, so a square beside this one that also has a ship is more of the same. */
+export function hullSection(cell: string, hasShip: (cell: string) => boolean): HullSection {
+  const { row, col } = parseCell(cell)!;
+  const continues = (rows: number, cols: number) => {
+    const next = cellFrom(row + rows, col + cols);
+    return next !== null && hasShip(next);
+  };
+  return continues(-1, 0) || continues(1, 0)
+    ? { axis: "v", bow: !continues(-1, 0), stern: !continues(1, 0) }
+    : { axis: "h", bow: !continues(0, -1), stern: !continues(0, 1) };
+}
+
 /** Which ship is on each cell. Same shape as the server's `ownShips`. */
 export function fleetToCells(fleet: ShipPlacement[]) {
   const cells: Record<string, ShipKey> = {};

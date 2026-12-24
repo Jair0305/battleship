@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 import nightly from "./tailwind.nightly";
 
 const config: Config = {
@@ -43,6 +44,10 @@ const config: Config = {
       },
     },
   },
+  plugins: [
+    // Room for the two boards side by side. The same condition is in app/styles/game.css.
+    plugin(({ addVariant }) => addVariant("wide", "@media (min-width: 900px), (min-width: 640px) and (orientation: landscape)")),
+  ],
 };
 
 export default config;

@@ -14,15 +14,15 @@ import {
 } from "../../lib/practice";
 import { addPracticeResult, usePracticeRecord } from "../../lib/practiceRecord";
 import { FLEET, type ShipPlacement } from "../../lib/types";
-import { GameButton } from "../nightly/primitives";
-import { BattleTool, BattleView, type BattleStatus } from "./BattleView";
 import { Page } from "../Page";
+import { Button } from "../ui";
+import { BattlePanel, BattleTool, BattleView, type BattleStatus } from "./BattleView";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FleetPlacement } from "./FleetPlacement";
 import { ShotHistory } from "./ShotHistory";
 
 const CPU = "La CPU";
-const TURNS = ["Tu turno", "Turno de la CPU"];
+
 const LEVELS: Array<{ key: PracticeLevel; name: string; about: string }> = [
   { key: "cadete", name: "Cadete", about: "Tira al azar." },
   { key: "capitan", name: "Capitán", about: "Cuando acierta, busca alrededor hasta hundir el barco." },
@@ -40,13 +40,18 @@ export function PracticeGame() {
   }
   if (level) {
     return (
-      <Page footer={false} className="space-y-4">
-        <h1 className="text-sm text-night-muted">Práctica contra la CPU, nivel {levelName(level)}</h1>
+      <Page match>
+        <h1 className="sr-only">Práctica contra la CPU, nivel {levelName(level)}</h1>
         <FleetPlacement
           spec={FLEET}
           initial={fleet}
           confirm="Empezar partida"
-          aside={<GameButton variant="ghost" onClick={() => setLevel(null)}>Cambiar nivel</GameButton>}
+          aside={(
+            <>
+              <p className="text-small text-subtle">Nivel {levelName(level)}</p>
+              <Button variant="ghost" size="sm" onClick={() => setLevel(null)} className="-mr-3">Cambiar nivel</Button>
+            </>
+          )}
           onConfirm={(own) => {
             setFleet(own);
             setMatch(startPractice(level, own));
@@ -136,32 +141,29 @@ function PracticeBattle({
         detail: countShots(shots.filter((shot) => !shot.by).length),
         outcome: winner === "player" ? "win" : "loss",
       }
-    : { kind: "turn", text: TURNS[mine ? 0 : 1], mine, until: null };
+    : { kind: "turn", text: mine ? "Tu turno" : "Turno de la CPU", mine, until: null };
   useDocumentTitle(status.kind === "result" ? status.title : status.text);
 
   return (
-    <Page footer={false} className="space-y-4">
-      <h1 className="text-sm text-night-muted">Práctica contra la CPU, nivel {levelName(match.level)}</h1>
+    <Page match>
+      <h1 className="sr-only">Práctica contra la CPU, nivel {levelName(match.level)}</h1>
       <BattleView
         spec={FLEET}
         rival={{ title: "Mar de la CPU", short: "CPU", ships: rivalCells, shots: match.sent, last: lastOf("player") }}
         own={{ title: "Tu flota", short: "Tu flota", ships: ownCells, shots: match.received, last: lastOf("cpu") }}
         status={status}
-        timed={false}
-        stages={TURNS}
-        results={["100 tiros"]}
         line={match.resigned ? { news: "Te rendiste." } : shots.length
           ? describeShot(shots[shots.length - 1])
           : { news: "Empiezas tú.", next: "Toca una casilla del mar de la CPU." }}
-        onShoot={mine && !winner ? (cell) => advance(playerShot(match, cell)) : undefined}
-        history={showHistory && <div id="historial"><ShotHistory shots={shots} /></div>}
+        // The computer answers in half a second.
+        waiting={!mine}
+        onShoot={winner ? undefined : (cell) => advance(playerShot(match, cell))}
+        history={showHistory && <BattlePanel id="historial" title="Historial"><ShotHistory shots={shots} /></BattlePanel>}
         tools={<BattleTool panel="historial" open={showHistory} onToggle={() => setShowHistory(!showHistory)}>Historial</BattleTool>}
-        moves={winner ? (
-          <>
-            <GameButton variant="secondary" onClick={onLevels}>Cambiar nivel</GameButton>
-            <GameButton onClick={onAgain}>Otra partida</GameButton>
-          </>
-        ) : <GameButton variant="danger" onClick={() => setAsking(true)}>Rendirse</GameButton>}
+        leave={winner && <Button variant="ghost" size="sm" onClick={onLevels}>Cambiar nivel</Button>}
+        move={winner
+          ? <Button variant="primary" size="sm" onClick={onAgain}>Otra partida</Button>
+          : <Button variant="danger" size="sm" onClick={() => setAsking(true)}>Rendirse</Button>}
       />
 
       <ConfirmDialog

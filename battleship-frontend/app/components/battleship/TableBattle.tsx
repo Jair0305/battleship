@@ -10,15 +10,14 @@ import {
   isOver,
   matchLine,
   matchResult,
-  matchRoom,
   matchStage,
   rematchVotes,
   rivalSeat,
   type MatchSide,
   type TableMatch,
 } from "../../lib/table";
-import { GameButton } from "../nightly/primitives";
-import { BattleTool, BattleView, type Sea } from "./BattleView";
+import { Button } from "../ui";
+import { BattlePanel, BattleTool, BattleView, type Sea } from "./BattleView";
 import { ShotHistory } from "./ShotHistory";
 import { TableChat } from "./TableChat";
 
@@ -27,7 +26,6 @@ export function TableBattle({
   game,
   match,
   chat,
-  hasAccount,
   rating,
   resigned,
   completed,
@@ -36,7 +34,6 @@ export function TableBattle({
   game: TableGame;
   match: TableMatch;
   chat: TableChatState;
-  hasAccount: boolean;
   rating: number | null;
   resigned: boolean;
   completed: boolean;
@@ -45,12 +42,10 @@ export function TableBattle({
   const [showHistory, setShowHistory] = useState(false);
   // Beside the boards there is room for it. On a phone it goes below, for whoever asks.
   const [showChat, setShowChat] = useState(() => window.matchMedia("(min-width: 900px)").matches);
-  const { table, busy, pending, offline } = game;
+  const { table, pending, offline } = game;
   const { watching, rival, own } = match;
   const over = isOver(table);
   const mine = isMyTurn(table);
-  const { stages, results } = matchRoom(match, hasAccount);
-  const seat = watching && over ? freeSeat(table) : null;
 
   return (
     <BattleView
@@ -58,8 +53,6 @@ export function TableBattle({
       rival={sea(rival, `Mar de ${rival.name}`, rival.name)}
       own={watching ? sea(own, `Mar de ${own.name}`, own.name) : sea(own, "Tu flota", "Tu flota")}
       watching={watching}
-      stages={stages}
-      results={results}
       status={over
         ? { kind: "result", ...matchResult(table, match, rating) }
         : { kind: "turn", text: matchStage(table, match), mine, until: game.until }}
@@ -67,8 +60,8 @@ export function TableBattle({
       problem={game.problem ?? (offline ? "Sin conexión. Reconectando." : null)}
       pending={pending}
       onShoot={mine ? game.shoot : undefined}
-      chat={showChat && <div id="chat"><TableChat chat={chat} /></div>}
-      history={showHistory && <div id="historial"><ShotHistory shots={match.shots} /></div>}
+      chat={showChat && <BattlePanel id="chat" title="Chat"><TableChat chat={chat} /></BattlePanel>}
+      history={showHistory && <BattlePanel id="historial" title="Historial"><ShotHistory shots={match.shots} /></BattlePanel>}
       tools={(
         <>
           <BattleTool panel="historial" open={showHistory} onToggle={() => setShowHistory(!showHistory)}>Historial</BattleTool>
@@ -77,33 +70,43 @@ export function TableBattle({
               Chat{" "}
               {/* Beside the label without taking room: a message must not move the buttons. */}
               {!showChat && chat.unread > 0 && (
-                <span className="absolute left-full top-1/2 ml-1 -translate-y-1/2 rounded-night-sm bg-night-accent px-1.5 tracking-normal text-night-accent-ink">
-                  {chat.unread}<span className="sr-only"> sin leer</span>
+                <span className="absolute left-full top-0 pl-1 tabular-nums">
+                  <span aria-hidden="true">({chat.unread})</span>
+                  <span className="sr-only">{chat.unread} sin leer</span>
                 </span>
               )}
             </span>
           </BattleTool>
         </>
       )}
-      moves={(
-        <>
-          {!watching && !over ? <GameButton variant="danger" onClick={onResign}>Rendirse</GameButton> : (
-            <GameButton variant="secondary" pending={busy === "leave"} onClick={game.leave}>Salir de la mesa</GameButton>
-          )}
-          {seat && (
-            <GameButton pending={busy === "sit"} onClick={() => game.run("sit", () => api.sit(table.id, seat))}>Sentarse</GameButton>
-          )}
-          {over && !watching && (rivalSeat(table) ? (
-            <GameButton
-              pending={busy === "rematch" || rematchVotes(table).mine}
-              onClick={() => game.run("rematch", () => api.rematch(table.id))}
-            >
-              Revancha
-            </GameButton>
-          ) : <GameButton pending={busy === "rival"} onClick={game.findRival}>Buscar rival</GameButton>)}
-        </>
+      leave={(over || watching) && (
+        <Button variant="ghost" size="sm" pending={game.busy === "leave"} onClick={game.leave}>Salir de la mesa</Button>
+      )}
+      move={over ? <Next game={game} watching={watching} /> : !watching && (
+        <Button variant="danger" size="sm" onClick={onResign}>Rendirse</Button>
       )}
     />
+  );
+}
+
+/** What comes after a match: the same rival, another one or, for whoever watched, the seat that is left. */
+function Next({ game, watching }: { game: TableGame; watching: boolean }) {
+  const { table, busy, run } = game;
+  const seat = watching ? freeSeat(table) : null;
+  if (seat) {
+    return <Button variant="primary" size="sm" pending={busy === "sit"} onClick={() => run("sit", () => api.sit(table.id, seat))}>Sentarse</Button>;
+  }
+  if (watching) return null;
+  if (!rivalSeat(table)) return <Button variant="primary" size="sm" pending={busy === "rival"} onClick={game.findRival}>Buscar rival</Button>;
+  return (
+    <Button
+      variant="primary"
+      size="sm"
+      pending={busy === "rematch" || rematchVotes(table).mine}
+      onClick={() => run("rematch", () => api.rematch(table.id))}
+    >
+      Revancha
+    </Button>
   );
 }
 

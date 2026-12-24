@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { fleetTypes, shipName, sunkSizes, type FleetShip } from "../../lib/fleet";
 import type { CellShot } from "../../lib/types";
 
@@ -20,7 +21,7 @@ export function FleetBars({
       className="fleet-bars"
     >
       {types.map((type) => (
-        <span key={type.size} className="fleet-type" style={{ "--size": type.size } as React.CSSProperties}>
+        <span key={type.size} className="fleet-type" style={{ "--size": type.size } as CSSProperties}>
           {type.ships.map((ship, index) => <span key={ship.key} data-sunk={index < type.lost || undefined} />)}
         </span>
       ))}

@@ -180,8 +180,8 @@ export function isMyTurn(table: TableSnapshot) {
     && table.turnoActualJugadorId === table.privateView.myJugadorId;
 }
 
-export const turnOf = (name: string) => `Turno de ${name}`;
-export const waitingFor = (name: string) => `Esperando a ${name}`;
+const turnOf = (name: string) => `Turno de ${name}`;
+const waitingFor = (name: string) => `Esperando a ${name}`;
 
 /** What the marker says while the match is alive. */
 export function matchStage(table: TableSnapshot, { watching, rival, own }: TableMatch) {
@@ -256,21 +256,12 @@ export function matchResult(table: TableSnapshot, { watching, rival, own }: Tabl
   const shots = own.fired ? countShots(own.fired) : "Sin tiros";
   return {
     title: won ? "Ganaste" : "Perdiste",
-    detail: rating === null ? shots : `${shots}, ${rating < 0 ? "−" : "+"}${Math.abs(rating)} de rating`,
+    // Where both do not fit in a line, it breaks after the comma.
+    detail: rating === null ? shots : `${shots}, ${rating < 0 ? "−" : "+"}${Math.abs(rating)}\u00a0de\u00a0rating`,
     outcome: won ? "win" : "loss",
   };
 }
 
-/** Everything the marker may have to show in this match: its room is kept from the start. */
-export function matchRoom({ watching, rival, own }: TableMatch, rated: boolean) {
-  const stages = watching
-    ? ["Colocan sus flotas", turnOf(rival.name), turnOf(own.name)]
-    : ["Tu turno", turnOf(rival.name), waitingFor(rival.name)];
-  const results = watching
-    ? [rival, own].map(({ name }) => `Ganó ${name} con 100 tiros`)
-    : [`100 tiros${rated ? ", +36 de rating" : ""}`];
-  return { stages, results };
-}
 
 /** For the browser tab, so it can be followed from another one. */
 export function tableTitle(table: TableSnapshot, match: TableMatch | null) {

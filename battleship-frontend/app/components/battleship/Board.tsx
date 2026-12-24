@@ -1,23 +1,17 @@
 "use client";
 
-import { memo, useEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
+import { memo, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type SyntheticEvent } from "react";
 import { BOARD_SIZE, type CellShot } from "../../lib/types";
-import { CELLS, cellFrom, neighbors, parseCell, shipName } from "../../lib/fleet";
+import { CELLS, cellFrom, hullSection, neighbors, parseCell, shipName, type HullSection } from "../../lib/fleet";
 import { placementPreview, shipAt, type PlacementState } from "../../lib/placement";
-import { cn } from "../nightly/primitives";
+import { cx } from "../ui";
 
 const ROWS = Array.from({ length: BOARD_SIZE }, (_, row) => CELLS.slice(row * BOARD_SIZE, (row + 1) * BOARD_SIZE));
-const COLUMNS = Array.from({ length: BOARD_SIZE }, (_, col) => col + 1);
 const STEPS: Record<string, readonly [number, number]> = {
   ArrowUp: [-1, 0],
   ArrowDown: [1, 0],
   ArrowLeft: [0, -1],
   ArrowRight: [0, 1],
-};
-const SHOT_LOOK: Record<CellShot, string> = {
-  MISS: "nightly-cell-miss",
-  HIT: "nightly-cell-hit",
-  SUNK: "nightly-cell-sunk",
 };
 const SHOT_NAME: Record<CellShot, string> = { MISS: "agua", HIT: "impacto", SUNK: "hundido" };
 
@@ -28,6 +22,7 @@ export const SeaBoard = memo(function SeaBoard({
   shots,
   last,
   pending,
+  waiting = false,
   onShoot,
   first,
 }: {
@@ -38,27 +33,34 @@ export const SeaBoard = memo(function SeaBoard({
   last?: string | null;
   /** Shot sent and not answered yet. */
   pending?: string | null;
-  /** Present only while a shot is possible. */
+  /** The next shot is possible in a moment. The whole sea does not change its look for so little. */
+  waiting?: boolean;
+  /** Present only during your turn. Without it no cell looks like something to press. */
   onShoot?: (cell: string) => void;
   /** Ready for the keyboard as soon as it appears. */
   first?: boolean;
 }) {
+  const hasShip = (cell: string) => Boolean(ships[cell]) || shots[cell] === "HIT" || shots[cell] === "SUNK";
   return (
     <Grid
       label={label}
       first={first}
-      onPress={onShoot && ((cell) => { if (!shots[cell] && !pending) onShoot(cell); })}
+      onPress={onShoot && ((cell) => { if (!waiting && !shots[cell] && !pending) onShoot(cell); })}
       view={(cell) => {
         const shot = shots[cell];
         const ship = ships[cell];
         const known = [shot && SHOT_NAME[shot], ship && shipName(ship)].filter(Boolean).join(", ");
+        const sent = pending === cell;
         return {
-          look: shot ? SHOT_LOOK[shot] : ship ? "nightly-cell-ship" : "",
-          mark: shot && (shot === "MISS" ? "•" : "×"),
-          state: pending === cell ? "tiro en camino" : known || "sin tiro",
-          possible: Boolean(onShoot && !shot && !pending),
+          open: !onShoot || Boolean(shot || ship),
+          hull: hasShip(cell) ? hullSection(cell, hasShip) : undefined,
+          // Until it sinks, nobody knows where a ship of the rival begins and ends.
+          partial: shot === "HIT" && !ship,
+          color: shot && shot !== "MISS" ? "text-danger" : ship ? "text-hull" : undefined,
+          mark: sent ? "sent" : shot === "MISS" ? "water" : shot && "hit",
+          state: sent ? "tiro en camino" : known || "sin tiro",
+          possible: Boolean(onShoot && !waiting && !shot && !pending),
           last: last === cell,
-          pending: pending === cell,
         };
       }}
     />
@@ -87,16 +89,17 @@ export function PlacementBoard({
       onPoint={onPoint}
       view={(cell) => {
         const ship = shipAt(state, cell);
-        const drawn = preview?.cells.includes(cell);
+        const draft = preview?.cells.includes(cell) ? preview : null;
+        const cells = draft?.cells ?? ship?.cells;
         return {
-          look: cn(
-            drawn ? (preview?.valid ? "nightly-cell-fits" : "nightly-cell-clash")
-              : ship ? "nightly-cell-ship"
-              : near.has(cell) && "nightly-cell-near",
-            ship && ship === over && "nightly-cell-over",
-          ),
+          // No ship fits beside another one: there it is not a cell to press but plain floor.
+          open: Boolean(ship) || near.has(cell),
+          hull: cells && hullSection(cell, (other) => cells.includes(other)),
+          draft: draft ? (draft.valid ? "fits" : "clash") : undefined,
+          color: draft?.valid === false ? "text-danger" : ship && ship === over ? "text-action-pressed" : "text-text",
           state: ship ? ship.name : near.has(cell) ? "junto a un barco" : "libre",
           possible: Boolean(state.held || ship),
+          grab: Boolean(ship && !draft),
         };
       }}
     />
@@ -104,14 +107,31 @@ export function PlacementBoard({
 }
 
 type CellView = {
-  look: string;
-  mark?: string;
+  /** Flat floor. The cells that look like the brand's tile are the ones worth pressing. */
+  open: boolean;
+  /** The section of a ship on this cell, in `color`. */
+  hull?: HullSection;
+  color?: string;
+  partial?: boolean;
+  /** Where the ship in hand would go. */
+  draft?: "fits" | "clash";
+  mark?: keyof typeof MARKS;
   /** What is read after the coordinate. */
   state: string;
   /** Whether pressing it does something. */
   possible: boolean;
   last?: boolean;
-  pending?: boolean;
+  /** Pressing it lifts a ship. */
+  grab?: boolean;
+};
+
+const mark = (color: string, drawing: ReactNode) => (
+  <svg viewBox="0 0 20 20" aria-hidden="true" className={cx("pointer-events-none h-full w-full", color)}>{drawing}</svg>
+);
+const MARKS = {
+  water: mark("text-water", <circle cx="10" cy="10" r="1.7" fill="currentColor" />),
+  hit: mark("text-on-danger", <path d="M6.3 6.3l7.4 7.4m0-7.4l-7.4 7.4" fill="none" stroke="currentColor" strokeWidth="2.3" />),
+  sent: mark("text-text", <circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" strokeWidth="1.2" />),
 };
 
 const cellOf = (event: SyntheticEvent) =>
@@ -134,10 +154,11 @@ function Grid({
   const grid = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(CELLS[0]);
 
-  // The button that led here is gone. The keyboard continues on the board,
-  // unless the person is somewhere else, like the chat.
+  // The button that led here is gone. The keyboard continues on the board, unless the person is somewhere else, like
+  // the chat. After a reload there was no button, and the ring on A1 would look like a mark of the match.
   useEffect(() => {
-    if (first && document.activeElement === document.body) {
+    const cameFromHere = navigator.userActivation?.hasBeenActive ?? true;
+    if (first && cameFromHere && document.activeElement === document.body) {
       grid.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true });
     }
   }, [first]);
@@ -157,73 +178,87 @@ function Grid({
   };
 
   return (
-    <div
-      ref={grid}
-      role="grid"
-      aria-label={label}
-      aria-readonly={onPress ? undefined : true}
-      className="nightly-board nightly-ticks rounded-night-sm"
-      onKeyDown={moveFocus}
-      onClick={(event) => {
-        const cell = cellOf(event);
-        if (cell) onPress?.(cell);
-      }}
-      onFocus={(event) => {
-        const cell = cellOf(event);
-        if (!cell) return;
-        setActive(cell);
-        // A finger also focuses the cell it touches, but it is not pointing: that touch is a press.
-        if (event.target.matches(":focus-visible")) onPoint?.(cell);
-      }}
-      onPointerOver={(event) => {
-        const cell = cellOf(event);
-        if (cell && event.pointerType !== "touch") onPoint?.(cell);
-      }}
-      onPointerLeave={(event) => {
-        if (event.pointerType !== "touch") onPoint?.(null);
-      }}
-    >
-      <div className="nightly-board-row" aria-hidden="true">
-        <span />
-        {COLUMNS.map((col) => <span key={col} className="nightly-board-axis">{col}</span>)}
+    <div className="sea text-axis text-coordinate">
+      <div aria-hidden="true" className="sea-columns">{ROWS[0].map((cell) => <span key={cell}>{cell.slice(1)}</span>)}</div>
+      <div aria-hidden="true" className="sea-rows">{ROWS.map(([cell]) => <span key={cell}>{cell[0]}</span>)}</div>
+      <div
+        ref={grid}
+        role="grid"
+        aria-label={label}
+        aria-readonly={onPress ? undefined : true}
+        className="ui-board"
+        onKeyDown={moveFocus}
+        onClick={(event) => {
+          const cell = cellOf(event);
+          if (cell) onPress?.(cell);
+        }}
+        onFocus={(event) => {
+          const cell = cellOf(event);
+          if (!cell) return;
+          setActive(cell);
+          // A finger also focuses the cell it touches, but it is not pointing: that touch is a press.
+          if (event.target.matches(":focus-visible")) onPoint?.(cell);
+        }}
+        onPointerOver={(event) => {
+          const cell = cellOf(event);
+          if (cell && event.pointerType !== "touch") onPoint?.(cell);
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType !== "touch") onPoint?.(null);
+        }}
+      >
+        {ROWS.map((cells) => (
+          <div key={cells[0]} role="row" className="flex">
+            {cells.map((cell) => {
+              const { hull, ...look } = view(cell);
+              return (
+                <Cell key={cell} cell={cell} tabbable={cell === active} playable={Boolean(onPress)} {...look} axis={hull?.axis} bow={hull?.bow} stern={hull?.stern} />
+              );
+            })}
+          </div>
+        ))}
       </div>
-      {ROWS.map((cells) => (
-        <div key={cells[0]} role="row" className="nightly-board-row">
-          <span className="nightly-board-axis" aria-hidden="true">{cells[0][0]}</span>
-          {cells.map((cell) => (
-            <Cell key={cell} cell={cell} tabbable={cell === active} playable={Boolean(onPress)} {...view(cell)} />
-          ))}
-        </div>
-      ))}
     </div>
   );
 }
 
 const Cell = memo(function Cell({
   cell,
-  look,
+  open,
+  color,
+  axis,
+  bow,
+  stern,
+  partial,
+  draft,
   mark,
   state,
   possible,
   last,
-  pending,
+  grab,
   tabbable,
   playable,
-}: CellView & { cell: string; tabbable: boolean; playable: boolean }) {
+}: Omit<CellView, "hull"> & Partial<HullSection> & { cell: string; tabbable: boolean; playable: boolean }) {
   return (
     <button
       type="button"
       role="gridcell"
       data-cell={cell}
       data-interactive={possible || undefined}
+      data-open={open || undefined}
+      data-hull={axis}
+      data-bow={bow || undefined}
+      data-stern={stern || undefined}
+      data-partial={partial || undefined}
+      data-draft={draft}
       data-last={last || undefined}
-      data-pending={pending || undefined}
+      data-pending={mark === "sent" || undefined}
       aria-label={`${cell}, ${state}${last ? ", último tiro" : ""}`}
       aria-disabled={(playable && !possible) || undefined}
       tabIndex={tabbable ? 0 : -1}
-      className={cn("nightly-cell", look)}
+      className={cx("ui-cell sea-cell", color, grab ? "cursor-grab" : !possible && "cursor-default")}
     >
-      {mark}
+      {mark && MARKS[mark]}
     </button>
   );
 });

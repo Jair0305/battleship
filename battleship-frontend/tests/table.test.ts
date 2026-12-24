@@ -218,10 +218,10 @@ test("the line tells the last shot and what follows", () => {
 test("the end says what happened, with the name of whoever already left", () => {
   const over = { turnoActualJugadorId: null };
   const won = playing([shot(ALBA, "C7", "WIN")], { ...over, estado: "FINISHED", ganadorId: ALBA });
-  assert.equal(result(won, 16), "Ganaste. 1 tiro, +16 de rating");
+  assert.equal(result(won, 16), "Ganaste. 1 tiro, +16\u00a0de\u00a0rating");
   assert.equal(line(won), "Hundiste el Crucero 2, el último barco.");
   const lost = playing([shot(BRUNO, "C7", "WIN")], { ...over, estado: "FINISHED", ganadorId: BRUNO });
-  assert.equal(result(lost, -12), "Perdiste. Sin tiros, −12 de rating");
+  assert.equal(result(lost, -12), "Perdiste. Sin tiros, −12\u00a0de\u00a0rating");
 
   const resigned = playing([shot(ALBA, "C7")], { ...over, estado: "ABANDONED", ganadorId: ALBA });
   assert.equal(line(resigned), "bruno se rindió.");

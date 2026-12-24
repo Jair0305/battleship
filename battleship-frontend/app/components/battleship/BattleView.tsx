@@ -1,10 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { BattleLine } from "../../lib/battle";
 import type { FleetShip } from "../../lib/fleet";
 import type { CellShot } from "../../lib/types";
-import { GameButton, cn } from "../nightly/primitives";
+import { Button, Section, Tile, cx } from "../ui";
 import { SeaBoard } from "./Board";
 import { Countdown } from "./Countdown";
 import { FleetBars } from "./FleetBars";
@@ -25,25 +25,23 @@ export type BattleStatus =
   | { kind: "result"; title: string; detail: string; outcome: "win" | "loss" | "neutral" };
 
 /**
- * A match on screen, against someone or against the computer. On a wide window:
- * the rival's sea, the clock and your fleet. On a phone: the marker, the rival's
- * sea across, and your fleet small beside the last move.
+ * A match on screen, against someone or against the computer. On a wide window: the rival's sea, the marker and your
+ * fleet. On a phone: the marker, the rival's sea across, and your fleet small beside the last move. See game.css.
  */
 export function BattleView({
   spec,
   rival,
   own,
   status,
-  timed = true,
-  stages,
-  results,
   line,
   problem,
   tools,
-  moves,
+  leave,
+  move,
   chat,
   history,
   pending,
+  waiting,
   watching = false,
   onShoot,
 }: {
@@ -51,75 +49,51 @@ export function BattleView({
   rival: Sea;
   own: Sea;
   status: BattleStatus;
-  /** Whether a clock runs above whose turn it is. Without one, the text is larger. */
-  timed?: boolean;
-  /** Every text the marker can show while playing and at the end. Their room is kept, so nothing moves. */
-  stages: string[];
-  results: string[];
   line: BattleLine;
   /** Why the last action failed. Takes the place of the line. */
   problem?: string | null;
   /** Buttons that open something. They keep their place from the start to the end of the match. */
   tools: ReactNode;
+  /** The way out, while there is no match to lose. */
+  leave?: ReactNode;
   /** Giving up or, once the match is over, what comes next. */
-  moves: ReactNode;
+  move?: ReactNode;
   /** Below everything else: under the rival's sea and under your fleet. */
   chat?: ReactNode;
   history?: ReactNode;
   pending?: string | null;
+  waiting?: boolean;
   watching?: boolean;
   onShoot?: (cell: string) => void;
 }) {
-  const stageLook = cn("font-semibold", !timed && "text-lg leading-tight");
   return (
-    <div className="battle" data-view={watching ? "watch" : "play"} data-turn={status.kind === "turn" && status.mine ? "mine" : undefined}>
+    <div className="battle" data-view={watching ? "watch" : "play"}>
       <div className="battle-head">
         <SeaName sea={rival} spec={spec} />
-        <div className="battle-status">
-          <Room top={timed ? "0:00" : null} texts={stages} look={stageLook} />
-          <Room top="Perdiste" texts={status.kind === "result" ? [...results, status.detail] : results} look="font-semibold" />
-          <div className="battle-face">
-            {status.kind === "turn" && status.until !== null && (
-              <Countdown until={status.until} className="battle-big" announce={status.mine} />
-            )}
-            <div className="battle-news" role="status">
-              {status.kind === "result" ? (
-                <>
-                  <strong className="battle-big" data-outcome={status.outcome}>{status.title}</strong>
-                  <span className="text-night-muted">{status.detail}</span>
-                </>
-              ) : (
-                <span className={cn(stageLook, status.mine ? "text-night-accent" : "text-night-muted")}>{status.text}</span>
-              )}
-            </div>
-          </div>
-        </div>
-        <SeaName sea={own} spec={spec} end />
+        <Marker status={status} />
+        <SeaName sea={own} spec={spec} own />
       </div>
-      <div className="battle-body">
-        <div className="battle-rival">
-          <SeaBoard first={!watching} label={rival.title} ships={rival.ships} shots={rival.shots} last={rival.last} pending={pending} onShoot={onShoot} />
-        </div>
-        <div className="battle-own">
-          <SeaBoard label={own.title} ships={own.ships} shots={own.shots} last={own.last} />
-        </div>
-        <p className="battle-line" role="status">
-          {problem ? <strong className="font-semibold text-[#ffb3b8]">{problem}</strong> : (
-            <>
-              <strong className="font-semibold text-night-text">{line.news}</strong>
-              {line.next && <> <span className="text-night-muted">{line.next}</span></>}
-            </>
-          )}
-        </p>
-        <div className="battle-actions">
-          <div className="battle-tools">{tools}</div>
-          <div className="battle-moves">{moves}</div>
-        </div>
+      <div className="battle-rival">
+        <SeaBoard first={!watching} label={rival.title} ships={rival.ships} shots={rival.shots} last={rival.last} pending={pending} waiting={waiting} onShoot={onShoot} />
       </div>
-      <div className="battle-extra">
-        <div className="min-w-0">{chat}</div>
-        <div className="battle-history">{history}</div>
+      <div className="battle-own">
+        <SeaBoard label={own.title} ships={own.ships} shots={own.shots} last={own.last} />
       </div>
+      <p role="status" className="battle-line text-control leading-snug wrap-anywhere wide:content-center wide:text-body">
+        {problem ? <strong className="font-semibold text-danger">{problem}</strong> : (
+          <>
+            <strong className="font-semibold">{line.news}</strong>
+            {line.next && <> <span className="text-subtle">{line.next}</span></>}
+          </>
+        )}
+      </p>
+      <div className="battle-actions">
+        <div className="battle-tools -ml-3 flex">{tools}</div>
+        {leave && <div className="battle-leave">{leave}</div>}
+        {move && <div className="battle-move">{move}</div>}
+      </div>
+      {chat && <div className="battle-chat">{chat}</div>}
+      {history && <div className="battle-history">{history}</div>}
     </div>
   );
 }
@@ -133,8 +107,9 @@ export function BattleTool({ panel, open, onToggle, children }: {
   children: ReactNode;
 }) {
   return (
-    <GameButton
+    <Button
       variant="ghost"
+      size="sm"
       aria-expanded={open}
       aria-controls={panel}
       onClick={() => {
@@ -143,30 +118,70 @@ export function BattleTool({ panel, open, onToggle, children }: {
       }}
     >
       {children}
-    </GameButton>
+    </Button>
   );
 }
 
-function SeaName({ sea, spec, end = false }: { sea: Sea; spec: FleetShip[]; end?: boolean }) {
+/** What a tool opens. */
+export function BattlePanel({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return <Section id={id} title={title} className="scroll-mb-4">{children}</Section>;
+}
+
+function SeaName({ sea, spec, own = false }: { sea: Sea; spec: FleetShip[]; own?: boolean }) {
   return (
-    <div className="battle-name" data-end={end || undefined}>
-      <h2 className="font-semibold leading-tight text-night-text [overflow-wrap:anywhere]">
-        <span className="battle-name-long">{sea.title}</span>
-        <span className="battle-name-short">{sea.short}</span>
+    <div className="battle-name" data-own={own || undefined}>
+      <h2 className="line-clamp-2 text-control font-semibold leading-tight wrap-anywhere wide:text-title-sm">
+        <span className="hidden wide:inline">{sea.title}</span>
+        <span className="wide:hidden">{sea.short}</span>
       </h2>
       <FleetBars spec={spec} shots={sea.shots} />
     </div>
   );
 }
 
-/** An invisible copy of what the marker may show, only to keep its size. */
-function Room({ top, texts, look }: { top: string | null; texts: string[]; look: string }) {
+/** Whose turn it is and how long it lasts. The result takes the same place, and nothing around it moves. */
+function Marker({ status }: { status: BattleStatus }) {
+  const over = status.kind === "result";
+  const wasOver = useRef(over);
+  const news = useRef<HTMLDivElement>(null);
+
+  // The button that gave up is gone, and the focus with it. It goes on from the result, unless it was somewhere else.
+  useEffect(() => {
+    if (over && !wasOver.current && document.activeElement === document.body) news.current?.focus({ preventScroll: true });
+    wasOver.current = over;
+  }, [over]);
+
   return (
-    <div className="battle-face invisible" aria-hidden="true">
-      {top && <strong className="battle-big">{top}</strong>}
-      <span className="grid">
-        {texts.map((text) => <span key={text} className={cn("col-start-1 row-start-1", look)}>{text}</span>)}
-      </span>
+    <div className="battle-status grid content-start justify-items-center gap-1 text-center">
+      {status.kind === "turn" && status.until !== null && (
+        <Countdown until={status.until} announce={status.mine} className="text-score wide:text-score-lg" />
+      )}
+      <div ref={news} role="status" tabIndex={-1} className="battle-news grid justify-items-center gap-1 text-balance wrap-anywhere focus-visible:outline-none wide:gap-2">
+        {status.kind === "result" ? (
+          <>
+            <span className="flex items-center gap-2 wide:flex-col wide:gap-4">
+              {status.outcome === "win" && (
+                <>
+                  <Tile size={32} className="wide:hidden" />
+                  <Tile size={64} className="hidden wide:block" />
+                </>
+              )}
+              <strong className="text-title wide:text-title-lg">{status.title}</strong>
+            </span>
+            <span className="line-clamp-2 text-small leading-tight text-subtle wide:line-clamp-none wide:text-control">{status.detail}</span>
+          </>
+        ) : (
+          <span
+            className={cx(
+              "line-clamp-2 font-semibold leading-tight wide:line-clamp-3",
+              status.until === null ? "text-body wide:text-title-sm" : "text-small wide:text-control",
+              !status.mine && "text-subtle",
+            )}
+          >
+            {status.text}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

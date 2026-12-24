@@ -2,7 +2,7 @@
 
 import { memo } from "react";
 import { formatClock, useSecondsLeft } from "../../lib/clock";
-import { cn } from "../nightly/primitives";
+import { cx } from "../ui";
 
 /** The only thing on the page that repaints every second. */
 export const Countdown = memo(function Countdown({
@@ -21,9 +21,7 @@ export const Countdown = memo(function Countdown({
   const urgent = seconds <= urgentAt;
   return (
     <>
-      <span role="timer" className={cn("font-mono tabular-nums", urgent && "font-bold text-night-danger", className)}>
-        {formatClock(seconds)}
-      </span>
+      <span role="timer" className={cx("tabular-nums", urgent && "text-danger", className)}>{formatClock(seconds)}</span>
       {announce && <span className="sr-only" role="status">{urgent && seconds > 0 ? `Quedan ${urgentAt} segundos.` : ""}</span>}
     </>
   );

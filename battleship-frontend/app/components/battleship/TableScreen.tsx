@@ -19,7 +19,7 @@ import {
 import type { SessionUser, TableSnapshot } from "../../lib/types";
 import { EntryScreen } from "../EntryScreen";
 import { Page } from "../Page";
-import { Loading } from "../ui";
+import { Button, Loading, Section } from "../ui";
 import { GameButton, gameButtonClassName } from "../nightly/primitives";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FleetPlacement } from "./FleetPlacement";
@@ -125,8 +125,8 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
   const rival = match?.rival.name ?? "tu rival";
 
   return (
-    <Page footer={!match} className="space-y-4">
-      <h1 className="text-sm text-night-muted">{table.nombre}, {table.salaNombre}</h1>
+    <Page match={match !== null}>
+      <h1 className="sr-only">{table.nombre}, {table.salaNombre}</h1>
 
       {placing ? (
         <FleetPlacement
@@ -136,12 +136,12 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
           busy={game.busy === "ships"}
           problem={game.problem ?? (game.offline ? "Sin conexión. Reconectando." : null)}
           aside={(
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p role="status" className="text-sm text-night-muted [overflow-wrap:anywhere]">
+            <>
+              <p role="status" className="min-w-0 text-small text-subtle wrap-anywhere">
                 {privateView.opponentShipsPlaced ? `${rival} ya colocó su flota.` : `${rival} coloca su flota.`}
               </p>
-              <GameButton variant="danger" onClick={() => setAsking(true)}>Rendirse</GameButton>
-            </div>
+              <Button variant="danger" size="sm" onClick={() => setAsking(true)}>Rendirse</Button>
+            </>
           )}
           onConfirm={(fleet, byTime) => {
             if (byTime) setCompleted(partidaId);
@@ -153,7 +153,6 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
           game={game}
           match={match}
           chat={chat}
-          hasAccount={!session.guest}
           rating={rating}
           resigned={resigned === partidaId}
           completed={completed === partidaId}
@@ -161,7 +160,7 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
         />
       ) : <TableSeats game={game} />}
 
-      {(placing || !match) && <div className="table-chat-alone"><TableChat chat={chat} /></div>}
+      {(placing || !match) && <Section title="Chat" className="mt-12"><TableChat chat={chat} /></Section>}
 
       <ConfirmDialog
         open={asking && playing && privateView !== null}

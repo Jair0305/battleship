@@ -3,14 +3,15 @@
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import type { TableChatState } from "../../hooks/useTableChat";
 import { messageTime } from "../../lib/chat";
-import { GameButton } from "../nightly/primitives";
+import { Button, Notice, TextInput } from "../ui";
 
 /** Closer than this to the end counts as reading the last message. */
 const NEAR_END = 32;
 
+/** What is said at a table. The title belongs to whoever shows it. */
 export function TableChat({ chat }: { chat: TableChatState }) {
   const { messages, markRead } = chat;
-  const id = useId();
+  const problemId = useId();
   const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
 
@@ -20,38 +21,38 @@ export function TableChat({ chat }: { chat: TableChatState }) {
   }, [messages]);
 
   return (
-    <section aria-labelledby={`${id}-title`} className="table-chat">
-      <h2 id={`${id}-title`} className="font-medium">Chat</h2>
+    <div className="grid gap-4">
       <div
         ref={list}
         role="log"
         tabIndex={0}
-        aria-labelledby={`${id}-title`}
-        className="table-chat-list"
+        aria-label="Chat"
+        className="max-h-72 divide-y divide-line overflow-y-auto"
         onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => {
           atEnd.current = scrollHeight - scrollTop - clientHeight < NEAR_END;
         }}
       >
         {messages.length ? messages.map((message) => (
-          <div key={`${message.receivedAt} ${message.sender}`}>
-            <strong className="font-medium">{message.sender}</strong>{" "}
-            <time dateTime={message.receivedAt} className="text-xs text-night-muted">{messageTime(message)}</time>
-            <p className="whitespace-pre-wrap leading-6">{message.content}</p>
+          <div key={`${message.receivedAt} ${message.sender}`} className="py-3 wrap-anywhere first:pt-0 last:pb-0">
+            <p className="text-small text-subtle">
+              <span className="font-medium">{message.sender}</span>{" "}
+              <time dateTime={message.receivedAt} className="tabular-nums">{messageTime(message)}</time>
+            </p>
+            <p className="whitespace-pre-wrap">{message.content}</p>
           </div>
-        )) : <p className="text-night-muted">Todavía no hay mensajes.</p>}
+        )) : <p className="text-subtle">Todavía no hay mensajes.</p>}
       </div>
       <form
-        className="flex gap-2"
+        className="flex items-center gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           atEnd.current = true;
           void chat.send();
         }}
       >
-        <input
-          className="nightly-input"
+        <TextInput
           aria-label="Mensaje"
-          aria-describedby={chat.problem ? `${id}-problem` : undefined}
+          aria-describedby={chat.problem ? problemId : undefined}
           placeholder="Escribe un mensaje"
           autoComplete="off"
           enterKeyHint="send"
@@ -59,9 +60,9 @@ export function TableChat({ chat }: { chat: TableChatState }) {
           value={chat.draft}
           onChange={(event) => chat.setDraft(event.target.value)}
         />
-        <GameButton type="submit" variant="secondary" pending={chat.sending}>Enviar</GameButton>
+        <Button type="submit" pending={chat.sending}>Enviar</Button>
       </form>
-      {chat.problem && <p id={`${id}-problem`} role="alert" className="text-sm text-[#ffb3b8]">{chat.problem}</p>}
-    </section>
+      <div id={problemId}><Notice tone="error" className="text-small">{chat.problem}</Notice></div>
+    </div>
   );
 }

@@ -16,3 +16,584 @@
   --tile-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='1.5' y='1.5' rx='20%25' width='100%25' height='100%25' style='width:calc(100%25 - 3px);height:calc(100%25 - 3px)' fill='%231b2630' stroke='%23f2f2f2'/%3E%3C/svg%3E");
   --tile-pressed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='1.5' y='1.5' rx='20%25' width='100%25' height='100%25' style='width:calc(100%25 - 3px);height:calc(100%25 - 3px)' fill='%23111a22' stroke='%233b4a58'/%3E%3C/svg%3E");
 }
+
+/* ---------- A board: ten by ten, with its numbers above and its letters at the left ---------- */
+
+.sea {
+  --hull-gap: 2px;
+  --ring: 2px;
+  display: grid;
+  grid-template: var(--axis-top) auto / var(--axis) auto;
+  width: max-content;
+}
+
+.sea-columns,
+.sea-rows {
+  display: grid;
+  place-items: center;
+}
+
+.sea-columns {
+  grid-area: 1 / 2;
+  grid-template-columns: repeat(10, var(--cell));
+}
+
+.sea-rows {
+  grid-area: 2 / 1;
+  grid-template-rows: repeat(10, var(--cell));
+}
+
+.sea > .ui-board {
+  grid-area: 2 / 2;
+}
+
+/* A ship is painted over the floor of its cells, and under their marks and the ring of the focus. */
+.sea-cell {
+  --edge: 0px;
+  position: relative;
+  isolation: isolate;
+}
+
+.sea-cell[data-open] {
+  --edge: 1px; /* the line that nightly.css leaves around an open cell */
+}
+
+/*
+ * A ship is one hull across its cells. Each one draws its own section, in its text colour, so a hit tints nothing
+ * else. The bow is round, at the left or at the top, and the stern almost straight.
+ */
+.sea-cell[data-hull] {
+  --side: calc(var(--hull-gap) - var(--edge));
+  --joined: calc(0px - var(--edge));
+  --fore: var(--joined);
+  --aft: var(--joined);
+  --fore-round: 0;
+  --aft-round: 0;
+}
+
+.sea-cell[data-bow] {
+  --fore: var(--side);
+  --fore-round: calc(var(--cell) * 0.5);
+}
+
+.sea-cell[data-stern] {
+  --aft: var(--side);
+  --aft-round: calc(var(--cell) * 0.15);
+}
+
+/* Where a ship of the rival begins is not known until it sinks. */
+.sea-cell[data-partial][data-bow] {
+  --fore-round: calc(var(--cell) * 0.2);
+}
+
+.sea-cell[data-partial][data-stern] {
+  --aft-round: calc(var(--cell) * 0.2);
+}
+
+.sea-cell[data-hull]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--side) var(--aft) var(--side) var(--fore);
+  border-radius: var(--fore-round) var(--aft-round) var(--aft-round) var(--fore-round);
+  background: currentColor;
+}
+
+.sea-cell[data-hull="v"]::before {
+  inset: var(--fore) var(--side) var(--aft);
+  border-radius: var(--fore-round) var(--fore-round) var(--aft-round) var(--aft-round);
+}
+
+/* The ship in hand, where it would go: see-through if it fits there, an outline if it does not. */
+.sea-cell[data-draft="fits"]::before {
+  opacity: 0.6;
+}
+
+.sea-cell[data-draft="clash"]::before {
+  border: solid;
+  border-width: var(--ring) 0;
+  background: var(--color-danger-wash);
+}
+
+.sea-cell[data-draft="clash"][data-hull="v"]::before {
+  border-width: 0 var(--ring);
+}
+
+.sea-cell[data-draft="clash"][data-hull="h"][data-bow]::before {
+  border-left-width: var(--ring);
+}
+
+.sea-cell[data-draft="clash"][data-hull="h"][data-stern]::before {
+  border-right-width: var(--ring);
+}
+
+.sea-cell[data-draft="clash"][data-hull="v"][data-bow]::before {
+  border-top-width: var(--ring);
+}
+
+.sea-cell[data-draft="clash"][data-hull="v"][data-stern]::before {
+  border-bottom-width: var(--ring);
+}
+
+@media (hover: hover) {
+  .sea-cell[data-draft]:not([data-open]):hover {
+    background: none;
+  }
+}
+
+/* Sent and not answered yet: it stays pressed. */
+.sea-cell[data-pending] {
+  background: var(--color-page) var(--tile-pressed) 0 0 / 100% 100%;
+}
+
+/* The last shot keeps a ring around its cell, over the ones beside it, until there is another. */
+.sea-cell[data-last] {
+  z-index: 1;
+}
+
+.sea-cell[data-last]::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * (var(--ring) + var(--edge)));
+  border: var(--ring) solid var(--color-text);
+  border-radius: calc(var(--cell) * 0.24);
+  pointer-events: none;
+}
+
+/* ---------- The ships of one side: a bar each, hollow once sunk ---------- */
+
+/* Those of one size never split between two rows. */
+.fleet-bars,
+.fleet-type {
+  display: flex;
+  gap: var(--bar-gap);
+}
+
+.fleet-bars {
+  flex-wrap: wrap;
+}
+
+.fleet-type > span {
+  width: calc(var(--size) * var(--bar));
+  height: var(--bar);
+  border-radius: calc(var(--bar) * 0.25);
+  background: var(--color-text);
+}
+
+.fleet-type > [data-sunk] {
+  border: 1px solid var(--color-line-strong);
+  background: none;
+}
+
+.fleet-type > [data-placed] {
+  background: var(--color-line);
+}
+
+/* ---------- A match: the rival's sea, the clock, your fleet ---------- */
+
+/* The boards measure the room they have, not the window: the bar that scrolls the page takes some of it. */
+.match {
+  container-type: inline-size;
+}
+
+.battle {
+  --gap: 8px;
+  --bar-gap: 4px;
+  --tools: 44px;
+  --slack: 0.5px; /* the browser measures 48 px as 47.99, and rounding would take a whole step off */
+  --cell: var(--exact);
+  --cell-own: var(--exact-own);
+  display: grid;
+  margin-inline: auto;
+}
+
+@supports (width: round(down, 1px, 1px)) {
+  .battle {
+    --cell: round(down, var(--exact), 1px);
+    --cell-own: round(down, var(--exact-own), 1px);
+  }
+}
+
+.battle-name {
+  display: grid;
+  grid-area: rival-name;
+  align-content: start;
+  gap: calc(var(--gap) / 2);
+}
+
+.battle-name[data-own] {
+  grid-area: own-name;
+}
+
+.battle-status {
+  grid-area: status;
+}
+
+.battle-rival {
+  grid-area: rival;
+}
+
+.battle-own {
+  grid-area: own;
+}
+
+.battle-own > .sea {
+  --cell: var(--cell-own);
+}
+
+.battle-line {
+  grid-area: line;
+}
+
+.battle-chat {
+  grid-area: chat;
+}
+
+.battle-history {
+  grid-area: history;
+}
+
+.battle-chat,
+.battle-history {
+  margin-top: calc(var(--gap) * 3);
+}
+
+/*
+ * On a phone, from top to bottom: the marker, the rival's sea across, and your fleet, small, beside the last move.
+ * On a short screen your fleet gives way first and then the sea, so that both and the last move are in view. Below
+ * 30 px a finger misses the cells: there the page scrolls. The height is the one left when the bars of the browser
+ * show (svh); with any other, the boards would change size while scrolling.
+ */
+@media (max-width: 639.98px), (max-width: 899.98px) and (orientation: portrait) {
+  .battle {
+    --axis: 18px;
+    --axis-top: 16px;
+    --axis-top-own: 14px;
+    --clock: 136px;
+    --marker: 66px;
+    --bar: 6px;
+    --rest: 172px; /* header, marker and both axes */
+    --own-least: 14px;
+    --exact: min(48px, (100cqi - var(--axis) + var(--slack)) / 10, max(30px, (100svh - var(--rest) - 10 * var(--own-least)) / 10));
+    --exact-own: max(var(--own-least), min(0.56 * var(--cell), (100svh - var(--rest) - var(--tools) - 10 * var(--cell)) / 10));
+    grid-template-columns: max-content minmax(0, 1fr);
+    grid-template-areas:
+      "head head"
+      "rival rival"
+      "own line"
+      "own move"
+      "tools tools"
+      "chat chat"
+      "history history";
+    column-gap: calc(var(--gap) * 1.5);
+    width: calc(var(--axis) + 10 * var(--cell));
+  }
+
+  /* The marker never changes its height: the boards stay where they are from the first turn to the result. */
+  .battle-head {
+    display: grid;
+    grid-area: head;
+    grid-template-columns: minmax(0, 1fr) var(--clock) minmax(0, 1fr);
+    grid-template-areas: "rival-name status own-name";
+    column-gap: var(--gap);
+    height: var(--marker);
+    margin-bottom: calc(var(--gap) / 2);
+  }
+
+  .battle-name[data-own] {
+    justify-items: end;
+    text-align: right;
+  }
+
+  .battle-name[data-own] .fleet-bars {
+    justify-content: flex-end;
+  }
+
+  .battle-own {
+    margin-top: var(--gap);
+  }
+
+  .battle-own > .sea {
+    --axis-top: var(--axis-top-own);
+    --hull-gap: 1px;
+  }
+
+  .battle-line {
+    margin-top: calc(var(--gap) + var(--axis-top-own));
+  }
+
+  .battle-actions {
+    display: contents;
+  }
+
+  .battle-tools,
+  .battle-leave {
+    grid-area: tools;
+  }
+
+  .battle-leave {
+    justify-self: end;
+  }
+
+  /* At the foot of the small board, so what the line says never moves it. */
+  .battle-move {
+    grid-area: move;
+    align-self: end;
+  }
+
+  /* Whoever watches has no board to touch, and both matter the same: one over the other, each under its name. */
+  .battle[data-view="watch"] {
+    --rest: 326px; /* header, marker, names, axes, the last move and the tools */
+    --exact: min(48px, (100cqi - var(--axis) + var(--slack)) / 10, max(18px, (100svh - var(--rest)) / 20));
+    --exact-own: var(--cell);
+    --axis-top-own: 16px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "status"
+      "rival-name"
+      "rival"
+      "own-name"
+      "own"
+      "line"
+      "move"
+      "tools"
+      "chat"
+      "history";
+    width: 100%;
+  }
+
+  .battle[data-view="watch"] .battle-head {
+    display: contents;
+  }
+
+  .battle[data-view="watch"] .battle-name,
+  .battle[data-view="watch"] .battle-rival,
+  .battle[data-view="watch"] .battle-own {
+    justify-self: center;
+    width: calc(var(--axis) + 10 * var(--cell));
+  }
+
+  .battle[data-view="watch"] .battle-status {
+    height: var(--marker);
+  }
+
+  .battle[data-view="watch"] .battle-name {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: var(--axis);
+    text-align: left;
+  }
+
+  .battle[data-view="watch"] .battle-name[data-own] {
+    margin-top: var(--gap);
+  }
+
+  .battle[data-view="watch"] .fleet-bars {
+    flex: none;
+    width: calc(10 * var(--bar) + 6 * var(--bar-gap));
+    justify-content: flex-end;
+  }
+
+  .battle[data-view="watch"] .battle-own {
+    margin-top: 0;
+  }
+
+  .battle[data-view="watch"] .battle-line {
+    min-height: var(--tools);
+    margin-top: var(--gap);
+    text-align: center;
+  }
+}
+
+@media (max-width: 359px) {
+  .battle {
+    --clock: 112px;
+    --bar: 5px;
+  }
+
+  .battle-status img {
+    display: none;
+  }
+}
+
+/*
+ * On a wide window: the rival's sea at the left, your fleet at the right and the marker between them. At 48 px a cell
+ * the match is as wide as the page.
+ */
+@media (min-width: 900px), (min-width: 640px) and (orientation: landscape) {
+  .battle {
+    --axis: 20px;
+    --axis-top: 20px;
+    --clock: 152px;
+    --bar: calc(var(--cell) * 0.23);
+    --rest: 240px;
+    --exact: min(48px, (100cqi - 2 * var(--axis) - var(--clock) + var(--slack)) / 20, max(28px, (100svh - var(--rest)) / 10));
+    --exact-own: var(--cell);
+    grid-template-columns: max-content var(--clock) max-content;
+    grid-template-areas:
+      "rival-name status own-name"
+      "rival status own"
+      "line line actions"
+      "chat chat history";
+    width: max-content;
+  }
+
+  .battle-head {
+    display: contents;
+  }
+
+  .battle-name {
+    align-content: end;
+    gap: var(--gap);
+    margin-bottom: calc(var(--gap) * 1.5);
+    padding-left: var(--axis);
+  }
+
+  .battle-status {
+    padding-inline: var(--gap);
+  }
+
+  .battle-line,
+  .battle-actions {
+    min-height: var(--tools);
+    margin-top: calc(var(--gap) * 2);
+    padding-left: var(--axis);
+  }
+
+  .battle-actions {
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: actions;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--gap);
+    width: 0;
+    min-width: 100%;
+  }
+
+  .battle-tools {
+    margin-right: auto;
+  }
+
+  .battle-chat,
+  .battle-history {
+    padding-left: var(--axis);
+  }
+
+  .battle-chat {
+    margin-right: var(--clock);
+  }
+}
+
+/* With a mouse, whole multiples of 4 px: the screens of Windows at 125 % and 150 % keep the lines sharp. */
+@supports (width: round(down, 1px, 1px)) {
+  @media (min-width: 900px) and (pointer: fine), (min-width: 640px) and (orientation: landscape) and (pointer: fine) {
+    .battle {
+      --cell: round(down, var(--exact), 4px);
+      --bar: round(down, var(--cell) * 0.23, 1px);
+    }
+  }
+}
+
+/* ---------- Placing the fleet: the board, and beside it what there is to place ---------- */
+
+.placement {
+  --axis: 18px;
+  --axis-top: 16px;
+  --bar: 7px;
+  --bar-gap: 4px;
+  --gap: 8px;
+  --row: 48px;
+  --row-pad: 8px;
+  --slack: 0.5px;
+  --exact: min(48px, (100cqi - var(--axis) + var(--slack)) / 10);
+  --cell: var(--exact);
+  display: grid;
+  gap: var(--gap);
+  width: calc(var(--axis) + 10 * var(--cell));
+  margin-inline: auto;
+}
+
+@supports (width: round(down, 1px, 1px)) {
+  .placement {
+    --cell: round(down, var(--exact), 1px);
+  }
+}
+
+.placement-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--gap) * 2);
+  min-height: calc(var(--gap) * 5);
+}
+
+.placement-tools {
+  display: grid;
+  align-content: start;
+  gap: calc(var(--gap) * 1.5);
+}
+
+.placement-ships {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--gap) / 2) var(--gap);
+  /* What is written in them lines up with the rest. */
+  margin-inline: calc(-1 * var(--row-pad));
+}
+
+.placement-ships button {
+  min-height: var(--row);
+  padding-inline: var(--row-pad);
+}
+
+/* Two lines, so the button below stays still while the message changes. */
+.placement-hint {
+  min-height: calc(2 * var(--leading-body) * var(--text-small));
+}
+
+@media (max-width: 359px) {
+  .placement-ships .fleet-type {
+    display: none;
+  }
+}
+
+@media (min-width: 900px), (min-width: 640px) and (orientation: landscape) {
+  .placement {
+    --axis: 20px;
+    --axis-top: 20px;
+    --bar: 18px;
+    --bar-gap: 8px;
+    --row-pad: 12px;
+    --aside: 56px;
+    --least: 280px; /* for what goes beside the board */
+    --rest: 200px;
+    --exact: min(48px, (100cqi - var(--axis) - var(--aside) - var(--least)) / 10, max(28px, (100svh - var(--rest)) / 10));
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--aside);
+    width: 100%;
+  }
+
+  .placement-title {
+    grid-column: 1 / -1;
+    margin-bottom: var(--gap);
+  }
+
+  .placement-tools {
+    gap: calc(var(--gap) * 2);
+    padding-top: var(--axis-top);
+  }
+
+  .placement-ships {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@supports (width: round(down, 1px, 1px)) {
+  @media (min-width: 900px) and (pointer: fine), (min-width: 640px) and (orientation: landscape) and (pointer: fine) {
+    .placement {
+      --cell: round(down, var(--exact), 4px);
+    }
+  }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useReducer, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useReducer, type CSSProperties, type ReactNode } from "react";
 import { fleetTypes, type FleetShip } from "../../lib/fleet";
 import {
   completedFleet,
@@ -11,7 +11,7 @@ import {
   type PlacementAction,
 } from "../../lib/placement";
 import type { ShipPlacement } from "../../lib/types";
-import { GameButton, cn } from "../nightly/primitives";
+import { Button, cx } from "../ui";
 import { PlacementBoard } from "./Board";
 import { Countdown } from "./Countdown";
 
@@ -36,7 +36,7 @@ export function FleetPlacement({
   busy?: boolean;
   problem?: string | null;
   confirm?: string;
-  /** Other ways out of this screen. */
+  /** Other ways out of this screen, after a few words about the match. */
   aside?: ReactNode;
   onConfirm: (fleet: ShipPlacement[], completed: boolean) => void;
 }) {
@@ -75,10 +75,10 @@ export function FleetPlacement({
   return (
     <section className="placement" aria-labelledby="placement-title">
       <div className="placement-title">
-        <h2 id="placement-title" className="font-display text-2xl leading-none sm:text-3xl">Coloca tu flota</h2>
-        {until !== null && <Countdown until={until} announce className="text-2xl sm:text-3xl" />}
+        <h2 id="placement-title" className="text-title wide:text-title-lg">Coloca tu flota</h2>
+        {until !== null && <Countdown until={until} announce className="text-score" />}
       </div>
-      <div className="placement-board">
+      <div>
         <p className="sr-only">En el tablero, muévete con las flechas, coloca con Enter y gira con R.</p>
         <PlacementBoard
           state={state}
@@ -87,10 +87,10 @@ export function FleetPlacement({
         />
       </div>
       <div className="placement-tools">
-        <div className="flex flex-wrap gap-2">
-          <GameButton variant="secondary" onClick={() => send({ type: "rotate" })} disabled={!held} aria-keyshortcuts="R">Girar</GameButton>
-          <GameButton variant="secondary" onClick={() => send({ type: "random" })}>Al azar</GameButton>
-          <GameButton variant="ghost" onClick={() => send({ type: "clear" })} disabled={missing.length === spec.length}>Quitar todos</GameButton>
+        <div className="flex flex-wrap gap-2 wide:gap-3">
+          <Button onClick={() => send({ type: "rotate" })} disabled={!held} aria-keyshortcuts="R">Girar</Button>
+          <Button onClick={() => send({ type: "random" })}>Al azar</Button>
+          <Button variant="ghost" onClick={() => send({ type: "clear" })} disabled={missing.length === spec.length}>Quitar todos</Button>
         </div>
         <ul className="placement-ships">
           {fleetTypes(spec).map((type) => {
@@ -100,39 +100,45 @@ export function FleetPlacement({
               <li key={type.size}>
                 <button
                   type="button"
-                  className="nightly-row"
                   aria-pressed={chosen}
                   disabled={!left.length}
                   onClick={() => send({ type: "choose", key: left[0].key })}
+                  className={cx(
+                    "flex w-full items-center justify-between gap-2 rounded-control text-left transition-colors duration-fast disabled:text-subtle",
+                    chosen ? "bg-surface font-semibold" : "can-hover:bg-surface pressed:bg-raised",
+                  )}
                 >
-                  <span>
-                    {type.name}
-                    <span className="block text-xs text-night-muted">
+                  <span className="text-small leading-tight wide:text-body">
+                    {type.name}{" "}
+                    <span className="block font-normal text-subtle wide:ml-1 wide:inline wide:text-small">
                       {left.length === 0 ? "Listo" : left.length === 1 ? "Falta 1" : `Faltan ${left.length}`}
                     </span>
                   </span>
-                  <span className="fleet-type" aria-hidden="true" style={{ "--size": type.size } as React.CSSProperties}>
-                    {type.ships.map((ship, index) => <span key={ship.key} data-sunk={index >= left.length || undefined} />)}
+                  <span className="fleet-type" aria-hidden="true" style={{ "--size": type.size } as CSSProperties}>
+                    {type.ships.map((ship, index) => <span key={ship.key} data-placed={index < type.ships.length - left.length || undefined} />)}
                   </span>
                 </button>
               </li>
             );
           })}
         </ul>
-        <p className="placement-hint">
-          <strong role="status" className={cn("font-semibold", reason || problem ? "text-[#ffb3b8]" : "text-night-text")}>
+        <p className="placement-hint text-small">
+          <strong role="status" className={cx("font-semibold", (reason || problem) && "text-danger")}>
             {reason ?? problem ?? (held
               ? `Sigue ${held.ship.name}, en ${held.orientation === "H" ? "horizontal" : "vertical"}.`
               : "Flota completa.")}
           </strong>{" "}
-          {reason ? "Elige otra casilla o gira el barco."
-            : held ? "Los barcos no pueden tocarse, ni en diagonal. Toca uno ya puesto para moverlo."
-            : "Toca un barco para moverlo."}
+          <span className="text-subtle">
+            {reason ? "Elige otra casilla o gira el barco."
+              : !held ? "Toca un barco para moverlo."
+              : state.fleet.length ? "Toca uno ya puesto para moverlo."
+              : "Los barcos no pueden tocarse, ni en diagonal."}
+          </span>
         </p>
-        <GameButton size="lg" className="w-full" pending={busy} disabled={missing.length > 0} onClick={() => onConfirm(state.fleet, false)}>
+        <Button variant="primary" size="lg" wide pending={busy} disabled={missing.length > 0} onClick={() => onConfirm(state.fleet, false)}>
           {confirm}
-        </GameButton>
-        {aside}
+        </Button>
+        {aside && <div className="flex min-w-0 items-center justify-between gap-4">{aside}</div>}
       </div>
     </section>
   );
