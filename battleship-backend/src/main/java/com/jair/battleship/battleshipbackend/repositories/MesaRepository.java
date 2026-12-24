@@ -1,6 +1,7 @@
 package com.jair.battleship.battleshipbackend.repositories;
 
 import com.jair.battleship.battleshipbackend.models.entities.Mesa;
+import com.jair.battleship.battleshipbackend.models.entities.Sala;
 import com.jair.battleship.battleshipbackend.models.enums.EstadoPartida;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -54,9 +55,46 @@ public interface MesaRepository extends JpaRepository<Mesa, Long> {
             """)
     List<Long> findIdsToSettle(@Param("active") Collection<EstadoPartida> active, @Param("now") Instant now);
 
-    /** People watching these tables: seen recently and not seated anywhere. Tables without any are left out. */
+    /** Tables where somebody present waits alone for a rival, oldest first. */
     @Query("""
-            select m.id as mesaId, count(s.id) as total
+            select m.id from Mesa m, Jugador waiting
+            where ((m.seatA = waiting and m.seatB is null) or (m.seatB = waiting and m.seatA is null))
+              and exists (
+                select s.id from SesionJugador s
+                where s.token = waiting.sessionToken and s.lastSeenAt >= :since)
+              and not exists (select p.id from Partida p where p.mesa = m and p.estado in :active)
+            order by m.id
+            """)
+    List<Long> findIdsWaitingForRival(@Param("active") Collection<EstadoPartida> active, @Param("since") Instant since);
+
+    /** Tables without players or a running match, oldest first. */
+    @Query("""
+            select m.id from Mesa m
+            where m.sala in :salas and m.seatA is null and m.seatB is null
+              and not exists (select p.id from Partida p where p.mesa = m and p.estado in :active)
+            order by m.id
+            """)
+    List<Long> findEmptyIds(@Param("salas") Collection<Sala> salas, @Param("active") Collection<EstadoPartida> active);
+
+    /** What a room lists: the tables in use and the oldest empty one, so there is always somewhere to go. */
+    @Query("""
+            select m from Mesa m
+            left join fetch m.seatA a left join fetch a.usuario
+            left join fetch m.seatB b left join fetch b.usuario
+            where m.sala = :sala
+              and (m.seatA is not null or m.seatB is not null
+                or exists (select p.id from Partida p where p.mesa = m and p.estado in :active)
+                or m.id = (
+                    select min(e.id) from Mesa e
+                    where e.sala = :sala and e.seatA is null and e.seatB is null
+                      and not exists (select q.id from Partida q where q.mesa = e and q.estado in :active)))
+            order by m.id
+            """)
+    List<Mesa> findListed(@Param("sala") Sala sala, @Param("active") Collection<EstadoPartida> active);
+
+    /** Who is watching these tables: people seen since then and not seated anywhere. */
+    @Query("""
+            select m.id as mesaId, s.id as sessionId
             from Mesa m
             join m.spectatorSessionIds viewer
             join SesionJugador s on s.id = viewer
@@ -66,13 +104,12 @@ public interface MesaRepository extends JpaRepository<Mesa, Long> {
                 select other.id from Mesa other, Jugador seated
                 where seated.sessionToken = s.token
                   and (other.seatA = seated or other.seatB = seated))
-            group by m.id
             """)
-    List<SpectatorCount> countSpectators(@Param("mesaIds") Collection<Long> mesaIds, @Param("since") Instant since);
+    List<Spectator> findSpectators(@Param("mesaIds") Collection<Long> mesaIds, @Param("since") Instant since);
 
-    interface SpectatorCount {
+    interface Spectator {
         Long getMesaId();
 
-        Long getTotal();
+        Long getSessionId();
     }
 }

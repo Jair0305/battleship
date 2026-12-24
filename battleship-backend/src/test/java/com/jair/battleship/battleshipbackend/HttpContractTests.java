@@ -15,6 +15,7 @@ import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** What clients see: routes, status codes and messages. */
@@ -40,6 +41,17 @@ class HttpContractTests extends GameTestSupport {
 
         assertThat(service.lobby(null).onlinePlayers()).hasSize(1);
         send("/api/session/heartbeat", "token-inexistente", null).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void quickMatchAnswersWithTheTableAndTheSeat() throws Exception {
+        send("/api/quick-match", guest("Ana").token(), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mySeat").value("A"))
+                .andExpect(jsonPath("$.nombre").value("Mesa 1"))
+                .andExpect(jsonPath("$.seatA.displayName").value("Ana"))
+                .andExpect(jsonPath("$.participants").isEmpty());
+        send("/api/quick-match", "token-inexistente", null).andExpect(status().isUnauthorized());
     }
 
     private ResultActions send(String path, String token, String json) throws Exception {

@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Sort;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -311,6 +312,90 @@ public class MultiplayerService {
             takeSeat(mesa, session, normalized);
             return tableSnapshot(mesa, token);
         });
+    }
+
+    /**
+     * Seats the caller wherever a match can start soonest: the seat they already have, opposite somebody who waits,
+     * or an empty table. Seating goes one at a time, so two people who ask at once end up facing each other.
+     */
+    public TableSnapshot quickMatch(String token) {
+        return seating(() -> {
+            SesionJugador session = requireSession(token);
+            Mesa mesa = ownTable(session).orElse(null);
+            if (mesa == null) {
+                mesa = waitingTable(session).orElseGet(() -> emptyTable(session));
+                takeSeat(mesa, session, mesa.getSeatA() == null ? "A" : "B");
+            }
+            return tableSnapshot(mesa, token);
+        });
+    }
+
+    private Optional<Mesa> ownTable(SesionJugador session) {
+        List<Mesa> own = mesaRepository.findIdsBySeatedToken(session.getToken()).stream()
+                .map(this::lockMesa)
+                .filter(mesa -> seatOf(mesa, session) != null)
+                .toList();
+        return own.stream().filter(mesa -> activeMatch(mesa).isPresent()).findFirst()
+                .or(() -> own.stream().findFirst());
+    }
+
+    private Optional<Mesa> waitingTable(SesionJugador session) {
+        for (Long mesaId : mesaRepository.findIdsWaitingForRival(ACTIVE_STATES, presentSince())) {
+            Mesa mesa = lockMesa(mesaId);
+            List<Jugador> waiting = seatedPlayers(mesa);
+            if (waiting.size() == 1 && !sameAccount(waiting.get(0).getUsuario(), session.getUsuario())) {
+                return Optional.of(mesa);
+            }
+        }
+        return Optional.empty();
+    }
+
+    private boolean sameAccount(Usuario one, Usuario other) {
+        return one != null && other != null && Objects.equals(one.getId(), other.getId());
+    }
+
+    private Mesa emptyTable(SesionJugador session) {
+        List<Sala> salas = salaRepository.findAll(Sort.by("id"));
+        Sala forNewTable = salas.stream().filter(Sala::isDisponible).findFirst()
+                .or(() -> salas.stream().findFirst())
+                .orElseThrow(() -> conflict("No hay salas disponibles."));
+        return emptyTable(salas, forNewTable, session, null);
+    }
+
+    /** A table nobody else is looking at, as good as new, or a new one if there is none. */
+    private Mesa emptyTable(List<Sala> salas, Sala forNewTable, SesionJugador session, String name) {
+        Long me = session == null ? null : session.getId();
+        for (Long mesaId : mesaRepository.findEmptyIds(salas, ACTIVE_STATES)) {
+            if (watching(List.of(mesaId)).stream().allMatch(viewer -> viewer.getSessionId().equals(me))) {
+                return startOver(lockMesa(mesaId), name);
+            }
+        }
+        Mesa mesa = new Mesa();
+        mesa.setSala(forNewTable);
+        return startOver(mesa, name);
+    }
+
+    private Mesa startOver(Mesa mesa, String name) {
+        mesa.setNombre(name == null ? freeTableName(mesa) : name);
+        mesa.getSpectatorSessionIds().clear();
+        mesa.setRematchA(false);
+        mesa.setRematchB(false);
+        clearReadyState(mesa);
+        mesa.setEstado(EstadoPartida.WAITING_FOR_PLAYERS);
+        return mesaRepository.save(mesa);
+    }
+
+    /** "Mesa N" with the first number no other listed table of the room is using. */
+    private String freeTableName(Mesa mesa) {
+        Set<String> used = mesaRepository.findListed(mesa.getSala(), ACTIVE_STATES).stream()
+                .filter(listed -> !listed.getId().equals(mesa.getId()))
+                .map(listed -> listed.getNombre().toLowerCase(Locale.ROOT))
+                .collect(Collectors.toSet());
+        int number = 1;
+        while (used.contains("mesa " + number)) {
+            number++;
+        }
+        return "Mesa " + number;
     }
 
     private void takeSeat(Mesa mesa, SesionJugador session, String seat) {
@@ -891,7 +976,7 @@ public class MultiplayerService {
                 seatA,
                 seatB,
                 mySeat,
-                spectators(mesa),
+                watching(List.of(mesa.getId())).size(),
                 partida.map(Partida::getId).orElse(null),
                 partida.map(Partida::getTurnoActualJugadorId).orElse(null),
                 partida.map(Partida::getGanador).map(Jugador::getId).orElse(null),
@@ -902,10 +987,8 @@ public class MultiplayerService {
                 match == null ? List.of() : participants(match));
     }
 
-    private int spectators(Mesa mesa) {
-        return mesaRepository.countSpectators(List.of(mesa.getId()), presentSince()).stream()
-                .mapToInt(count -> count.getTotal().intValue())
-                .sum();
+    private List<MesaRepository.Spectator> watching(Collection<Long> mesaIds) {
+        return mesaRepository.findSpectators(mesaIds, presentSince());
     }
 
     private List<MatchParticipant> participants(ShownMatch match) {
