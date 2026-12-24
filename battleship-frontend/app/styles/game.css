@@ -561,7 +561,7 @@
   --bar: 7px;
   --bar-gap: 4px;
   --gap: 8px;
-  --row: 48px;
+  --row: 44px;
   --row-pad: 8px;
   --slack: 0.5px;
   --exact: min(48px, (100cqi - var(--axis) + var(--slack)) / 10);
@@ -611,8 +611,9 @@
 }
 
 @media (max-width: 359px) {
-  .placement-ships .fleet-type {
-    display: none;
+  .placement {
+    --bar: 5px;
+    --bar-gap: 3px;
   }
 }
 

@@ -13,7 +13,7 @@ export function MessagePage({ title, text, urgent = false, children }: {
     <Page>
       <div role={urgent ? "alert" : undefined} className="grid justify-items-start">
         <h1 className="text-title-lg">{title}</h1>
-        <p className="mt-3 max-w-lg text-subtle wrap-anywhere">{text}</p>
+        <p className="mt-3 max-w-lg text-pretty text-subtle wrap-anywhere">{text}</p>
         <div className="mt-6 flex flex-wrap gap-3">{children}</div>
       </div>
     </Page>

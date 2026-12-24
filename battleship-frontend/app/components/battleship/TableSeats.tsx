@@ -40,7 +40,7 @@ function confirming({ table, busy, run }: TableGame, { displayName: name, ready 
   return {
     title: `${name} es tu rival`,
     text: confirmed ? `Falta que ${name} confirme.`
-      : ready ? `${name} ya está listo. Si no confirmas a tiempo, pierdes tu lugar.`
+      : ready ? "Tu rival ya está listo. Si no confirmas a tiempo, pierdes tu lugar."
       : "Cuando confirmen los dos, tienen un minuto para colocar su flota.",
     action: (
       <Button variant="primary" size="lg" pending={busy === "ready" || confirmed} onClick={() => run("ready", () => api.ready(table.id))}>
@@ -100,7 +100,7 @@ function ShareTable() {
       </div>
       {/* It has its line from the start, so nothing below moves when it is copied. */}
       <p role="status" className="min-h-6 text-small text-subtle">
-        {copied ? "Enlace copiado." : copied === false && "No se pudo copiar. Ya está seleccionado: cópialo tú."}
+        {copied ? "Enlace copiado." : copied === false && "No se pudo copiar. Cópialo tú, ya está seleccionado."}
       </p>
     </div>
   );

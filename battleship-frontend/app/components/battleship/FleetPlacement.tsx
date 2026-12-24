@@ -90,7 +90,7 @@ export function FleetPlacement({
         <div className="flex flex-wrap gap-2 wide:gap-3">
           <Button onClick={() => send({ type: "rotate" })} disabled={!held} aria-keyshortcuts="R">Girar</Button>
           <Button onClick={() => send({ type: "random" })}>Al azar</Button>
-          <Button variant="ghost" onClick={() => send({ type: "clear" })} disabled={missing.length === spec.length}>Quitar todos</Button>
+          <Button variant="ghost" onClick={() => send({ type: "clear" })} disabled={missing.length === spec.length} className="-mr-4">Quitar todos</Button>
         </div>
         <ul className="placement-ships">
           {fleetTypes(spec).map((type) => {
@@ -110,9 +110,7 @@ export function FleetPlacement({
                 >
                   <span className="text-small leading-tight wide:text-body">
                     {type.name}{" "}
-                    <span className="block font-normal text-subtle wide:ml-1 wide:inline wide:text-small">
-                      {left.length === 0 ? "Listo" : left.length === 1 ? "Falta 1" : `Faltan ${left.length}`}
-                    </span>
+                    <span className="sr-only">{left.length === 0 ? "Listo" : left.length === 1 ? "Falta 1" : `Faltan ${left.length}`}</span>
                   </span>
                   <span className="fleet-type" aria-hidden="true" style={{ "--size": type.size } as CSSProperties}>
                     {type.ships.map((ship, index) => <span key={ship.key} data-placed={index < type.ships.length - left.length || undefined} />)}

@@ -66,7 +66,7 @@ export function PracticeGame() {
           aside={(
             <>
               <p className="text-small text-subtle">Nivel {levelName(level)}</p>
-              <Button variant="ghost" size="sm" onClick={() => setLevel(null)} className="-mr-3">Cambiar nivel</Button>
+              <Button variant="ghost" size="sm" onClick={() => setLevel(null)} className="mr-hang">Cambiar nivel</Button>
             </>
           )}
           onConfirm={(own) => {

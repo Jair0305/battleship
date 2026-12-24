@@ -14,6 +14,10 @@ const config: Config = {
       gridTemplateColumns: {
         side: "minmax(0, 1fr) 20rem",
       },
+      margin: {
+        // A small button without a box is aligned by its words: this takes back its padding and its unseen border.
+        hang: "calc(-0.75rem - var(--control-outline))",
+      },
     },
   },
   plugins: [

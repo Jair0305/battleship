@@ -83,13 +83,13 @@ export function BattleView({
         {problem ? <strong className="font-semibold text-danger">{problem}</strong> : (
           <>
             <strong className="font-semibold">{line.news}</strong>
-            {line.next && <> <span className="text-subtle">{line.next}</span></>}
+            {line.next && <> <span className="block text-subtle wide:inline">{line.next}</span></>}
           </>
         )}
       </p>
       <div className="battle-actions">
-        <div className="battle-tools -ml-3 flex">{tools}</div>
-        {leave && <div className="battle-leave">{leave}</div>}
+        <div className="battle-tools ml-hang flex">{tools}</div>
+        {leave && <div className="battle-leave mr-hang wide:mr-0 wide:last:mr-hang">{leave}</div>}
         {move && <div className="battle-move">{move}</div>}
       </div>
       {chat && <div className="battle-chat">{chat}</div>}
