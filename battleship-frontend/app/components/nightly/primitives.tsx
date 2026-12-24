@@ -63,7 +63,7 @@ export function gameButtonClassName(variant: NightlyVariant = "primary", size: N
 
 export function NightlyBrandLink() {
   return (
-    <Link href="/" className="group flex min-w-0 items-center gap-3 rounded-night-sm">
+    <Link href="/" className="group flex shrink-0 items-center gap-3 rounded-night-sm">
       <span className="nightly-segment relative grid h-9 w-9 shrink-0 place-items-center rounded-night-sm border border-night-accent/40 bg-night-accent/10 font-display text-sm text-night-accent group-hover:bg-night-accent group-hover:text-night-accent-ink">
         NG
         <span aria-hidden="true" className="absolute -right-px -top-px h-1.5 w-1.5 bg-night-signal" />

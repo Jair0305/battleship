@@ -383,7 +383,9 @@ input:-webkit-autofill:active {
       border: 0;
       background: none;
     }
-    .site-menu nav { display: flex; gap: 1.75rem; }
+    .site-menu,
+    .site-account { min-width: 0; }
+    .site-menu nav { display: flex; flex: none; gap: 1.75rem; }
   }
 
   /* ---------- Entry ---------- */
@@ -975,9 +977,10 @@ input:-webkit-autofill:active {
 
   .placement-ships button {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.25rem 0.5rem;
     width: 100%;
     min-height: 2.75rem;
     padding: 0.3rem 0.625rem;

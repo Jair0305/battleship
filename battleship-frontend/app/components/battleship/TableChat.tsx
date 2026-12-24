@@ -11,7 +11,7 @@ const NEAR_END = 32;
 export function TableChat({ chat }: { chat: TableChatState }) {
   const { messages, markRead } = chat;
   const id = useId();
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
 
   useEffect(() => markRead(), [markRead]);
@@ -22,7 +22,7 @@ export function TableChat({ chat }: { chat: TableChatState }) {
   return (
     <section aria-labelledby={`${id}-title`} className="table-chat">
       <h2 id={`${id}-title`} className="font-medium">Chat</h2>
-      <ul
+      <div
         ref={list}
         role="log"
         tabIndex={0}
@@ -33,13 +33,13 @@ export function TableChat({ chat }: { chat: TableChatState }) {
         }}
       >
         {messages.length ? messages.map((message) => (
-          <li key={`${message.receivedAt} ${message.sender}`}>
+          <div key={`${message.receivedAt} ${message.sender}`}>
             <strong className="font-medium">{message.sender}</strong>{" "}
             <time dateTime={message.receivedAt} className="text-xs text-night-muted">{messageTime(message)}</time>
             <p className="whitespace-pre-wrap leading-6">{message.content}</p>
-          </li>
-        )) : <li className="text-night-muted">Todavía no hay mensajes.</li>}
-      </ul>
+          </div>
+        )) : <p className="text-night-muted">Todavía no hay mensajes.</p>}
+      </div>
       <form
         className="flex gap-2"
         onSubmit={(event) => {
