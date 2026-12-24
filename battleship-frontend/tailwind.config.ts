@@ -1,14 +1,15 @@
 import type { Config } from "tailwindcss";
+import nightly from "./tailwind.nightly";
 
 const config: Config = {
-  content: [
-    "./pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./app/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
+  presets: [nightly],
+  content: ["./app/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
+        water: "var(--color-water)",
+        hull: "var(--color-hull)",
+        // Old look, until its last screen moves to the design system.
         night: {
           bg: "#090909",
           void: "#0d0d0b",
@@ -30,34 +31,18 @@ const config: Config = {
         },
       },
       fontFamily: {
-        ui: ["var(--font-geist)", "system-ui", "sans-serif"],
-        display: ["var(--font-pixel)", "var(--font-geist-mono)", "monospace"],
-        mono: ["var(--font-geist-mono)", "ui-monospace", "monospace"],
+        display: ["var(--font-geist)", "system-ui", "sans-serif"],
+        mono: ["var(--font-geist)", "system-ui", "sans-serif"],
       },
       borderRadius: {
         night: "var(--night-radius)",
         "night-sm": "var(--night-radius-sm)",
       },
-      transitionTimingFunction: {
-        night: "var(--night-ease)",
-        "night-snap": "var(--night-ease-snap)",
-      },
-      transitionDuration: {
-        "night-press": "var(--night-dur-press)",
-        "night-fast": "var(--night-dur-fast)",
-        "night-base": "var(--night-dur-base)",
-      },
       boxShadow: {
-        night: "var(--night-shadow)",
         "night-inner": "var(--night-inner)",
-      },
-      backgroundImage: {
-        "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
-        "gradient-conic":
-          "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
       },
     },
   },
-  plugins: [],
 };
+
 export default config;

@@ -117,18 +117,6 @@ input:-webkit-autofill:active {
   -webkit-text-fill-color: var(--night-text) !important;
 }
 
-@layer base {
-  .font-display {
-    font-family: var(--font-pixel), var(--font-geist-mono), monospace;
-    /* Its "fl" ligature reads as an A: "flota" became "Aota". */
-    font-variant-ligatures: none;
-  }
-
-  .font-mono {
-    font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-variant-numeric: tabular-nums;
-  }
-}
 
 @layer components {
   /* ---------- Static background (no canvas, no RAF, no listeners) ---------- */

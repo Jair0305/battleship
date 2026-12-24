@@ -1,18 +1,23 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono, Pixelify_Sans } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist } from "next/font/google";
+import "./styles/nightly.css";
+import "./styles/game.css";
 import "./globals.css";
 import Header from "./components/Header";
 import { SessionKeeper } from "./components/SessionKeeper";
 import { GameShell } from "./components/nightly/primitives";
+import { PAGE_COLOR } from "./lib/site";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
-const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
-const pixel = Pixelify_Sans({ subsets: ["latin"], variable: "--font-pixel" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://battleship.nightly.mx"),
   title: { default: "Battleship | NightlyGames", template: "%s | Battleship" },
   description: "Battleship en NightlyGames: diez barcos por bando en un mar de 10×10, contra alguien o contra la CPU.",
+  openGraph: { siteName: "NightlyGames", locale: "es_MX", type: "website" },
 };
+
+export const viewport: Viewport = { themeColor: PAGE_COLOR };
 
 /**
  * The server renders the entry for everybody because it does not know the session. With one stored, the entry
@@ -22,11 +27,11 @@ const HIDE_ENTRY = `try{if(sessionStorage.getItem("bship:session")||localStorage
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html lang="es" className={geist.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: HIDE_ENTRY }} />
       </head>
-      <body className={`${geist.variable} ${geistMono.variable} ${pixel.variable} bg-night font-ui text-night-text`}>
+      <body>
         <SessionKeeper />
         <GameShell nav={<Header />}>{children}</GameShell>
       </body>
