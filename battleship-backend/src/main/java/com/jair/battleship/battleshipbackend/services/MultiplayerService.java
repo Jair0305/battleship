@@ -48,6 +48,7 @@ public class MultiplayerService {
     private static final Duration PRESENCE = Duration.ofMinutes(2);
     private static final Duration PRESENCE_PRECISION = Duration.ofSeconds(15);
     private static final int MAX_ONLINE_LISTED = 50;
+    private static final int MAX_CHAT_LENGTH = 500;
     private static final List<FleetShipSpec> FLEET = List.of(
             new FleetShipSpec("battleship_1", "Acorazado", 4),
             new FleetShipSpec("cruiser_1", "Crucero 1", 3),
@@ -965,14 +966,20 @@ public class MultiplayerService {
     public ChatMessageDto chat(Long mesaId, String token, ChatMessageDto request) {
         SesionJugador session = requireSession(token);
         Mesa mesa = mesaRepository.findById(mesaId).orElseThrow(() -> notFound("Mesa no encontrada"));
+        if (!mesa.getSpectatorSessionIds().contains(session.getId()) && seatOf(mesa, session) == null) {
+            throw forbidden("Entra a la mesa para escribir.");
+        }
         String content = request == null ? "" : Optional.ofNullable(request.content()).orElse("");
         content = content.replaceAll("[\\p{Cntrl}&&[^\r\n\t]]", "").trim();
         if (content.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El mensaje esta vacio");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Escribe un mensaje.");
         }
-        if (content.length() > 500) {
-            content = content.substring(0, 500);
+        if (content.length() > MAX_CHAT_LENGTH) {
+            // Half an emoji cannot be sent as text.
+            boolean insideCharacter = Character.isHighSurrogate(content.charAt(MAX_CHAT_LENGTH - 1));
+            content = content.substring(0, insideCharacter ? MAX_CHAT_LENGTH - 1 : MAX_CHAT_LENGTH);
         }
+        limits.chat(session.getId());
         ChatMessageDto message = new ChatMessageDto(session.getDisplayName(), content, "CHAT", Instant.now());
         recentChat.remember(mesaId, mesa.getSpectatorSessionIds(), message);
         live.send("/topic/mesas/" + mesa.getId() + "/chat", message);
