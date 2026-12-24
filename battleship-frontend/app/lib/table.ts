@@ -43,20 +43,25 @@ export type TableState = {
   news: string | null;
   /** Why the last action failed. */
   problem: string | null;
+  /** When it failed, if the server could not be reached. That problem is over once it answers again. */
+  lostAt: number | null;
 };
 
 export type TableEvent =
   | { type: "snapshot"; table: TableSnapshot; at: number }
-  | { type: "problem"; problem: string | null };
+  | { type: "problem"; problem: string | null; lostAt?: number };
+
+/** An answer that comes sooner after the failure leaves its message there, so it can be read. */
+const READING_MS = 2_000;
 
 export type Arrival = { table: TableSnapshot; at: number; problem?: string | null };
 
 export function startTable({ table, at, problem = null }: Arrival): TableState {
-  return { table, offset: Date.parse(table.serverNow) - at, news: null, problem };
+  return { table, offset: Date.parse(table.serverNow) - at, news: null, problem, lostAt: null };
 }
 
 export function tableReducer(state: TableState, event: TableEvent): TableState {
-  if (event.type === "problem") return { ...state, problem: event.problem };
+  if (event.type === "problem") return { ...state, problem: event.problem, lostAt: event.lostAt ?? null };
   const { table } = event;
   const before = state.table;
   // Answers may arrive out of order: an old one never undoes a newer one.
@@ -65,11 +70,13 @@ export function tableReducer(state: TableState, event: TableEvent): TableState {
     || before.partidaId !== table.partidaId
     || rivalSeat(before)?.jugadorId !== rivalSeat(table)?.jugadorId;
   const moved = reseated || before.estado !== table.estado || history(before).length !== history(table).length;
+  const solved = moved || (state.lostAt !== null && event.at - state.lostAt >= READING_MS);
   return {
     table,
     offset: clockOffset(state.offset, Date.parse(table.serverNow) - event.at),
     news: reseated ? seatNews(before, table) : state.news,
-    problem: moved ? null : state.problem,
+    problem: solved ? null : state.problem,
+    lostAt: solved ? null : state.lostAt,
   };
 }
 

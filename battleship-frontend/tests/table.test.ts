@@ -163,6 +163,16 @@ test("a problem stays until the table moves on", () => {
   assert.equal(moved.problem, null);
 });
 
+test("a lost connection stops being the problem once the server answers again", () => {
+  const start = startTable({ table: playing([], { serverNow: at(0) }), at: NOON });
+  const lost = tableReducer(start, { type: "problem", problem: "No hay conexión.", lostAt: NOON + 1_000 });
+  const answered = (seconds: number) =>
+    tableReducer(lost, { type: "snapshot", table: playing([], { serverNow: at(seconds) }), at: NOON + seconds * 1_000 });
+  // It has to stay long enough to be read.
+  assert.equal(answered(2).problem, "No hay conexión.");
+  assert.deepEqual([answered(4).problem, answered(4).lostAt], [null, null]);
+});
+
 test("the seats tell who left and why", () => {
   const both = { mySeat: "A" as const, seatA: seat("A", ALBA, true), seatB: seat("B", BRUNO), readyDeadlineAt: at(15) };
   const start = startTable({ table: table({ ...both, estado: "PLAYERS_SEATED" }), at: NOON });

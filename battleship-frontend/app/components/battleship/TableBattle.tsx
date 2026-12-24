@@ -83,7 +83,7 @@ export function TableBattle({
         <Button variant="ghost" size="sm" pending={game.busy.includes("leave")} onClick={game.leave}>Salir de la mesa</Button>
       )}
       move={over ? <Next game={game} watching={watching} /> : !watching && (
-        <Button variant="danger" size="sm" onClick={onResign}>Rendirse</Button>
+        <Button variant="danger" size="sm" pending={game.busy.includes("resign")} onClick={onResign}>Rendirse</Button>
       )}
     />
   );

@@ -50,6 +50,9 @@ test("two people find each other, fight, play again and one leaves", async ({ jo
   await expect(rivalSea(alba)).toBeVisible();
   await expect(alba.locator(".battle-name").first()).toContainText("bruno");
 
+  // alba is still thinking about it when bruno does it.
+  await alba.getByRole("button", { name: "Rendirse" }).click();
+  await expect(alba.getByRole("dialog")).toContainText("bruno gana la partida.");
   await giveUp.tap();
   await expect(bruno.getByRole("dialog")).toContainText("alba gana la partida.");
   await bruno.getByRole("dialog").getByRole("button", { name: "Rendirse" }).tap();
@@ -61,6 +64,8 @@ test("two people find each other, fight, play again and one leaves", async ({ jo
   await bruno.getByRole("button", { name: "Revancha" }).tap();
   await expect(line(alba)).toContainText("bruno quiere la revancha.");
   await alba.getByRole("button", { name: "Revancha" }).click();
+  await expect(alba.getByRole("grid", { name: "Tu tablero" })).toBeVisible();
+  await expect(alba.getByRole("dialog")).toHaveCount(0);
   await placeAtRandom(alba);
   await placeAtRandom(bruno);
 
@@ -108,6 +113,14 @@ test("what is tapped before the last answer arrives is not lost", async ({ join 
   await expect(cell(ownFleet(second), next)).toHaveAccessibleName(/último tiro/);
   answerShots();
 
+  // A cut is told while it lasts, and nobody has to do anything for the message to go away.
+  await first.route("**/api/mesas/**", (route) => route.abort());
+  await rivalSea(first).locator("[data-interactive]").first().click();
+  const cut = first.getByText("No hay conexión con el servidor.");
+  await expect(cut).toBeVisible();
+  await first.unroute("**/api/mesas/**");
+  await expect(cut).toHaveCount(0);
+
   // It also offers the rematch before whoever gave up gets their answer.
   const answerResign = await holdAnswers(first, "resign");
   await first.getByRole("button", { name: "Rendirse" }).click();
@@ -117,6 +130,26 @@ test("what is tapped before the last answer arrives is not lost", async ({ join 
   await expect(rematch).toHaveAttribute("aria-busy", "true");
   answerResign();
   await expect(line(second)).toContainText("quiere la revancha.");
+});
+
+test("leaving asks first also when the server cannot say whether a match is running", async ({ join }) => {
+  const alba = await join();
+  await alba.goto("/");
+  await enterAsGuest(alba, "alba");
+  const waiting = alba.getByRole("heading", { name: "Esperando rival" });
+  await expect(waiting).toBeVisible();
+  await alba.route("**/api/lobby", (route) => route.abort());
+  const leave = alba.getByRole("button", { name: "Salir", exact: true });
+  const dialog = alba.getByRole("dialog", { name: "Salir" });
+
+  await leave.click();
+  await expect(dialog).toContainText("No se pudo saber si tienes una partida en curso.");
+  await dialog.getByRole("button", { name: "Seguir jugando" }).click();
+  await expect(waiting).toBeVisible();
+
+  await leave.click();
+  await dialog.getByRole("button", { name: "Salir" }).click();
+  await expect(alba.getByRole("button", { name: "Buscar rival" })).toBeVisible();
 });
 
 test("a rival who sits down before the server hears what the page wants shows up anyway", async ({ join }) => {

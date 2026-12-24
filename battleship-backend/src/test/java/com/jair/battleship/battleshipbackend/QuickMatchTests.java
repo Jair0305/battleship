@@ -50,6 +50,37 @@ class QuickMatchTests extends GameTestSupport {
     }
 
     @Test
+    void fromAFinishedMatchItLooksForANewRivalAndFreesTheOldSeat() {
+        Table table = play(guest("Ana"), guest("Beto"));
+        service.resign(table.mesaId(), table.bravo().token());
+        Long waiting = service.quickMatch(guest("Caro").token()).id();
+
+        TableSnapshot found = service.quickMatch(table.alpha().token());
+
+        assertThat(found.id()).isEqualTo(waiting);
+        assertThat(found.estado()).isEqualTo("PLAYERS_SEATED");
+        TableSnapshot result = service.table(table.mesaId(), table.bravo().token());
+        assertThat(result.seatA().occupied()).isFalse();
+        assertThat(result.estado()).isEqualTo("ABANDONED");
+        // The one who stayed is looking at the result, not asking for somebody else.
+        assertThat(service.quickMatch(guest("Dani").token()).id()).isNotEqualTo(table.mesaId());
+    }
+
+    @Test
+    void whoeverStaysAtAFinishedMatchAloneCanAlsoAskForAnotherRival() {
+        Table table = play(guest("Ana"), guest("Beto"));
+        service.resign(table.mesaId(), table.bravo().token());
+        service.leaveTable(table.mesaId(), table.bravo().token());
+
+        TableSnapshot fresh = service.quickMatch(table.alpha().token());
+
+        assertThat(fresh.mySeat()).isEqualTo("A");
+        assertThat(fresh.estado()).isEqualTo("WAITING_FOR_PLAYERS");
+        assertThat(fresh.partidaId()).isNull();
+        assertThat(service.quickMatch(table.bravo().token()).id()).isEqualTo(fresh.id());
+    }
+
+    @Test
     void thePersonAtTheOldestTableGoesFirst() {
         SessionUser ana = guest("Ana");
         SessionUser beto = guest("Beto");

@@ -13,8 +13,8 @@ export default function Header() {
   const pathname = usePathname();
   const session = useSessionUser();
   const atTable = pathname.startsWith("/juego/");
-  /** Rival of the match that would be lost, while asking about it, and the session that asked. */
-  const [losing, setLosing] = useState<{ token: string; rival: string } | null>(null);
+  /** What leaving may lose, while asking about it, and the session that asked. */
+  const [question, setQuestion] = useState<{ token: string; text: string; confirm: string } | null>(null);
 
   const leave = () => {
     logout();
@@ -23,8 +23,17 @@ export default function Header() {
 
   // A match may be waiting at a table that is not on this page.
   const askFirst = async () => {
-    const match = await api.lobby().then(runningMatch, () => null);
-    if (match && session) setLosing({ token: session.token, rival: rivalSeat(match)?.displayName ?? "tu rival" });
+    const answer = await api.lobby().then(
+      (lobby) => {
+        const match = runningMatch(lobby);
+        return match && {
+          text: `Tienes una partida en curso contra ${rivalSeat(match)?.displayName ?? "tu rival"}. Si sales, la pierdes.`,
+          confirm: "Salir y perder",
+        };
+      },
+      () => ({ text: "No se pudo saber si tienes una partida en curso. Si la tienes, la pierdes al salir.", confirm: "Salir" }),
+    );
+    if (answer && session) setQuestion({ token: session.token, ...answer });
     else leave();
   };
 
@@ -43,13 +52,13 @@ export default function Header() {
         action={<ButtonLink href="/login" size="sm" className="signed-out">Entrar</ButtonLink>}
       />
       <ConfirmDialog
-        open={losing !== null && losing.token === session?.token}
+        open={question !== null && question.token === session?.token}
         title="Salir"
-        confirm="Salir y perder"
+        confirm={question?.confirm}
         onConfirm={leave}
-        onClose={() => setLosing(null)}
+        onClose={() => setQuestion(null)}
       >
-        Tienes una partida en curso contra {losing?.rival}. Si sales, la pierdes.
+        {question?.text}
       </ConfirmDialog>
     </>
   );

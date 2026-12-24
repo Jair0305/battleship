@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, errorText, refreshSession } from "../lib/api";
+import { api, ApiError, errorText, refreshSession } from "../lib/api";
 import { oneAtATime } from "../lib/oneAtATime";
 import { isOver, startTable, tableReducer, untilOf, type Arrival } from "../lib/table";
 import type { TableSnapshot } from "../lib/types";
@@ -41,7 +41,11 @@ export function useTable(arrival: Arrival) {
     // Once the table shows the shot, the next one does not have to wait for its answer.
     if (shooting.current && table.privateView?.targetShots[shooting.current]) aim(null);
   }, [aim]);
-  const complain = useCallback((error: unknown) => dispatch({ type: "problem", problem: error ? errorText(error) : null }), []);
+  const complain = useCallback((error: unknown) => dispatch({
+    type: "problem",
+    problem: error ? errorText(error) : null,
+    lostAt: error instanceof ApiError && error.status === 0 ? Date.now() : undefined,
+  }), []);
   const [refresh] = useState(() => oneAtATime(async () => {
     // A failure needs no message of its own: the connection notice or the end of the session already tell it.
     await api.table(mesaId).then(show, () => {});
@@ -57,6 +61,14 @@ export function useTable(arrival: Arrival) {
     }, Math.max(0, until - Date.now()) + LATE_MS);
     return () => clearTimeout(timer);
   }, [until, refresh]);
+
+  // The live connection may not have noticed the cut, so the table asks until somebody answers.
+  const lost = state.lostAt !== null;
+  useEffect(() => {
+    if (!lost) return;
+    const timer = setInterval(refresh, LATE_MS);
+    return () => clearInterval(timer);
+  }, [lost, refresh]);
 
   /**
    * One action at a time. The live message may offer the next one before the last answer arrives, so whatever is

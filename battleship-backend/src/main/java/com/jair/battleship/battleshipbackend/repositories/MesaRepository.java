@@ -65,7 +65,7 @@ public interface MesaRepository extends JpaRepository<Mesa, Long> {
             """)
     List<Long> findIdsToSettle(@Param("active") Collection<EstadoPartida> active, @Param("now") Instant now);
 
-    /** Tables where somebody present waits alone for a rival, oldest first. */
+    /** Tables where somebody present waits alone for a rival, oldest first. Looking at a result is not waiting. */
     @Query("""
             select m.id from Mesa m, Jugador waiting
             where ((m.seatA = waiting and m.seatB is null) or (m.seatB = waiting and m.seatA is null))
@@ -73,9 +73,11 @@ public interface MesaRepository extends JpaRepository<Mesa, Long> {
                 select s.id from SesionJugador s
                 where s.token = waiting.sessionToken and s.lastSeenAt >= :since)
               and not exists (select p.id from Partida p where p.mesa = m and p.estado in :active)
+              and m.estado not in :finished
             order by m.id
             """)
-    List<Long> findIdsWaitingForRival(@Param("active") Collection<EstadoPartida> active, @Param("since") Instant since);
+    List<Long> findIdsWaitingForRival(@Param("active") Collection<EstadoPartida> active,
+            @Param("finished") Collection<EstadoPartida> finished, @Param("since") Instant since);
 
     /** Tables without players or a running match, oldest first. */
     @Query("""

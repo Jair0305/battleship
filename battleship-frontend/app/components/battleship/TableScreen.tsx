@@ -105,7 +105,8 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
   const { table } = game;
   const chat = useTableChat(table.id);
   const rating = useRatingChange(table, !session.guest);
-  const [asking, setAsking] = useState(false);
+  /** The match this person is asked about giving up: the next one starts without the question. */
+  const [asking, setAsking] = useState<number | null>(null);
   /** Matches where this person gave up, or ran out of time placing the fleet. */
   const [resigned, setResigned] = useState<number | null>(null);
   const [completed, setCompleted] = useState<number | null>(null);
@@ -117,6 +118,7 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
   const placing = playing && privateView !== null && !privateView.ownShipsPlaced;
   const rival = match?.rival.name ?? "tu rival";
   const name = `${table.nombre}, ${table.salaNombre}`;
+  const askToResign = () => setAsking(partidaId);
 
   if (!match) {
     return (
@@ -149,7 +151,7 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
               <p role="status" className="min-w-0 text-small text-subtle wrap-anywhere">
                 {privateView.opponentShipsPlaced ? `${rival} ya colocó su flota.` : `${rival} coloca su flota.`}
               </p>
-              <Button variant="danger" size="sm" onClick={() => setAsking(true)}>Rendirse</Button>
+              <Button variant="danger" size="sm" pending={game.busy.includes("resign")} onClick={askToResign}>Rendirse</Button>
             </>
           )}
           chat={<Section title="Chat"><TableChat chat={chat} /></Section>}
@@ -166,17 +168,17 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
           rating={rating}
           resigned={resigned === partidaId}
           completed={completed === partidaId}
-          onResign={() => setAsking(true)}
+          onResign={askToResign}
         />
       )}
 
       <ConfirmDialog
-        open={asking && playing && privateView !== null}
+        open={asking === partidaId && playing && privateView !== null}
         title="Rendirse"
         onConfirm={async () => {
           if (await game.run("resign", () => api.resign(table.id))) setResigned(partidaId);
         }}
-        onClose={() => setAsking(false)}
+        onClose={() => setAsking(null)}
       >
         {rival} gana la partida{countsForRating(session, table) ? " y tu rating baja" : ""}.
       </ConfirmDialog>

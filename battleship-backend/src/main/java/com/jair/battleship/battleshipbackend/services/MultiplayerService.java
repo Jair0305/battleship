@@ -358,7 +358,8 @@ public class MultiplayerService {
 
     /**
      * Seats the caller wherever a match can start soonest: the seat they already have, opposite somebody who waits,
-     * or an empty table. Seating goes one at a time, so two people who ask at once end up facing each other.
+     * or an empty table. The seat of a finished match does not count: whoever asks from there wants another rival.
+     * Seating goes one at a time, so two people who ask at once end up facing each other.
      */
     public TableSnapshot quickMatch(String token) {
         limitNewTables(token);
@@ -366,6 +367,7 @@ public class MultiplayerService {
             SesionJugador session = requireSession(token);
             Mesa mesa = ownTable(session).orElse(null);
             if (mesa == null) {
+                leaveOtherSeats(session, null);
                 mesa = waitingTable(session).orElseGet(() -> emptyTable(session));
                 takeSeat(mesa, session, mesa.getSeatA() == null ? "A" : "B");
             }
@@ -376,14 +378,14 @@ public class MultiplayerService {
     private Optional<Mesa> ownTable(SesionJugador session) {
         List<Mesa> own = mesaRepository.findIdsBySeatedToken(session.getToken()).stream()
                 .map(this::lockMesa)
-                .filter(mesa -> seatOf(mesa, session) != null)
+                .filter(mesa -> seatOf(mesa, session) != null && !FINISHED_STATES.contains(mesa.getEstado()))
                 .toList();
         return own.stream().filter(mesa -> activeMatch(mesa).isPresent()).findFirst()
                 .or(() -> own.stream().findFirst());
     }
 
     private Optional<Mesa> waitingTable(SesionJugador session) {
-        for (Long mesaId : mesaRepository.findIdsWaitingForRival(ACTIVE_STATES, presentSince())) {
+        for (Long mesaId : mesaRepository.findIdsWaitingForRival(ACTIVE_STATES, FINISHED_STATES, presentSince())) {
             Mesa mesa = lockMesa(mesaId);
             List<Jugador> waiting = seatedPlayers(mesa);
             if (waiting.size() == 1 && !sameAccount(waiting.get(0).getUsuario(), session.getUsuario())) {
