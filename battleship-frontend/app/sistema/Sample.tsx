@@ -6,6 +6,8 @@ import {
   Section, Segmented, SegmentedTabs, Select, SiteHeader, Table, TextInput, TextLink, Tile, Toaster, toast,
   type ButtonVariant, type TableColumn,
 } from "../components/ui";
+import "../styles/nightly.css";
+import "./sistema.css";
 
 /** 32 letras sin un espacio: lo más largo que puede ser un nombre. */
 const LONG_NAME = "capitanadelaflotadelnorteinvicta";
