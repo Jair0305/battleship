@@ -1,7 +1,0 @@
-/*
- * Las clases de la muestra. Los juegos todavía no usan el preset de tailwind.nightly.ts, así que las trae ella.
- * Cuando los dos lo tengan en su tailwind.config.ts y nightly.css en su layout, sobran este archivo, su
- * configuración y las dos líneas de Sample.tsx que cargan estilos.
- */
-@config "./tailwind.config.ts";
-@tailwind utilities;

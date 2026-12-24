@@ -99,10 +99,10 @@ export function SiteHeader({ game, nav, user, onLogout, action, homeHref = "/", 
         </nav>
         <div className="ml-4 flex min-w-0 items-center gap-2 max-lg:hidden xl:ml-8">
           {user ? <Player user={user} className="text-right text-control" /> : action}
-          {user && onLogout && <Button variant="ghost" size="sm" pending={leaving} onClick={leave} className="-mr-3">Salir</Button>}
+          {user && onLogout && <Button variant="ghost" size="sm" pending={leaving} onClick={leave} className="mr-hang">Salir</Button>}
         </div>
 
-        <Button variant="ghost" size="sm" aria-haspopup="dialog" onClick={() => setMenuOpen(true)} className="-mr-3 ml-auto lg:hidden">Menú</Button>
+        <Button variant="ghost" size="sm" aria-haspopup="dialog" onClick={() => setMenuOpen(true)} className="ml-auto mr-hang lg:hidden">Menú</Button>
       </div>
       <Notice tone="error" className="mx-auto w-page pb-3">{!menuOpen && failure}</Notice>
 

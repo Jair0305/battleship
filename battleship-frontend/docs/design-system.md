@@ -70,6 +70,7 @@ Todo se importa de `app/components/ui`.
 
 - **Al migrar:** en las piezas viejas, el botón sin `variant` era el principal. Aquí es el secundario. Ponle `variant="primary"` al principal de cada zona.
 - `primary` es lo principal; `secondary`, lo demás y el valor por defecto; `ghost`, el apoyo en una barra ("Repetir", "Salir"); `danger`, lo que no se puede deshacer ("Rendirse").
+- Un `ghost` chico en la orilla de un renglón lleva `mr-hang` o `ml-hang`: así llega a la orilla su letra y no su caja, que no se ve.
 - `sm` va en barras y listas, `md` es el normal y `lg` va en tarjetas de modo y formularios. `wide` ocupa todo el ancho.
 - Para esperar usa `pending`, no `disabled`: la caja mide lo mismo, el foco se queda y el segundo clic no cuenta. La etiqueta no cambia. Si la respuesta llega antes de 120 ms, el giro ni asoma.
 - `TextLink` toma el tamaño del texto que lo rodea. Suelto crece a 44 px de alto en táctil; dentro de un párrafo se queda como texto.
@@ -280,7 +281,7 @@ Desde la carpeta del frontend:
 node scripts/check-system.mjs --root .
 ```
 
-Señala colores y medidas sueltos, controles nativos donde ya hay pieza y lo que está prohibido: mayúsculas por CSS, letra monoespaciada, punto medio, raya larga, signos de exclamación, emojis, degradados, sombras y el amarillo de la marca. La única excepción esperada es el `<button>` de cada casilla.
+Señala colores y medidas sueltos, controles nativos donde ya hay pieza y lo que está prohibido: mayúsculas por CSS, letra monoespaciada, punto medio, raya larga, signos de exclamación, emojis, degradados, sombras y el amarillo de la marca. Lo que se queda a propósito, como el `<button>` de cada casilla, está en `scripts/check-allowlist.json`.
 
 ```
 npx playwright test e2e/sistema.spec.ts

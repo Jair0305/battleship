@@ -1,6 +1,6 @@
 file	status	sha256	note
 app/styles/nightly.css	shared	63fdd0f688d43494e0c1dfe343837997908fbf32f629dbba7c2b560a43e672d9	Se agrega --section-gap, el aire entre una sección y otra
-tailwind.nightly.ts	shared	22a00d421ef54dc93824482b733cf196e1ad59e122c21bf7529c1171bf1952be	Se agrega la medida section
+tailwind.nightly.ts	shared	28247f6c6a9f2c57ef1c92f32186e6e4ac496048f8cdce13a47cd5b4ba93ff29	Se agrega el margen hang
 app/components/ui/AccessPanel.tsx	shared	0adb42caa6f695a22e0bba9f94496fd731813e158719b2278290840b3a38e2ff	
 app/components/ui/Brand.tsx	shared	f9280e8b29f911aeebe38c8193ab9544e8eb3ba717063082c75ef0b84e2c48ea	
 app/components/ui/Button.tsx	shared	890a0a7a1672f58351c2232a583986051a8033ee0a86f0577fe220cac5788d38	
@@ -19,16 +19,14 @@ app/components/ui/Notice.tsx	shared	109d26a969e6d74cc7b0500eda5445b09616dd19b350
 app/components/ui/Section.tsx	shared	7139b36994036027eac707525878a454d86d5418b6bb97c4548564cf66432cd7	Un título y lo suyo
 app/components/ui/Segmented.tsx	shared	3df8a5be491022d078137c497fb4df8caadf7fa74ce1d45dd810ff44daae3e49	Se une a Field y admite disabled, en todo el grupo o en una opción
 app/components/ui/SiteFooter.tsx	shared	0cc84caa321d35935bdea484dcc9990de6e40db389db1aae6e74484f9169f324	
-app/components/ui/SiteHeader.tsx	shared	75a981caa412ed198fa966a9109e8b704898dc5fa0c53e13f70a42367ab104ac	Close the menu when the page changes and when leaving ends
+app/components/ui/SiteHeader.tsx	shared	2ce40b707b3f420e11c8ee7a8cb3d5d6dc1985654abf0646ef251e7602763df9	Salir y Menú terminan justo en la orilla
 app/components/ui/Table.tsx	shared	016ef40ddf2ad98fae6d6db69809faac6fde0b8ba056d73b72440e628888f4bd	Cifras que se comparan por columna
 app/components/ui/TextLink.tsx	shared	0d661eefd667e453b44f71892ed0b322b4c88048fdf2f4a6cfd356ad99a84962	Enlace subrayado
 app/components/ui/Toast.tsx	shared	81233ad2305b8cc49da4bcafc75fd9d591910cfaff215c32bdab2c2e4521e78d	
 app/sistema/page.tsx	shared	327ebc70d16c73a626512dd88357fd8d82190610a769669ee140040c3a71069c	Página de muestra, solo en desarrollo
-app/sistema/Sample.tsx	shared	29d579ef92cc2f42c43daba2ed852bb6b8d7e98b91adf87c3e5e05e186256b8f	Close the menu when the page changes and when leaving ends
-app/sistema/sistema.css	shared	62d3ef509f5dac844b045cc3b3071e71fca0aef39154a2f96c0ce533e6322777	Las clases de la muestra mientras los juegos no usen el preset
-app/sistema/tailwind.config.ts	shared	bc95c2bbd27ba3a36d088b72946d95e2beca5bf2badf436f7406e2ca4f212adc	Solo para sistema.css: la del juego más el preset
-e2e/sistema.spec.ts	shared	b137b3f2795c40ed97c39c37ee4b77e5b9878ee0da91945332d47f575f8ceab6	Close the menu when the page changes and when leaving ends
-docs/design-system.md	shared	817d9b6be9398b90f06ea62b6703b739a38d063cb20cef1890cde8c2832f03dd	Close the menu when the page changes and when leaving ends
+app/sistema/Sample.tsx	shared	63626568bc8a5d945d4298bc2005c8fab9dd381003200acf66af12c62b2261b1	Ya no trae estilos propios: el juego carga los del sistema
+e2e/sistema.spec.ts	shared	b137b3f2795c40ed97c39c37ee4b77e5b9878ee0da91945332d47f575f8ceab6	El menú se cierra al cambiar de página y al terminar de salir
+docs/design-system.md	shared	50ae6f82e30a71af864193ac7b3bc301492cdbedadef577c1c20558430b944d6	Dice dónde están las excepciones y cómo se alinea un botón sin caja
 scripts/check-system.config.json	shared	20a901ac8c4bc6d6d6bdce8fd5236816f07c95b24b4f4513560e67acb277a5e0	
 scripts/check-system.mjs	shared	14074c29820491376e39bc062c48fdff7fff00c2102e82d22af194d90e72fe6c	Copia de la skill build-design-system
 scripts/oklch.mjs	shared	6a4d45d28dd0aba833a56ac43e9ab38d6cece263bd98b142470a82ff4b795d13	Copia de la skill build-design-system

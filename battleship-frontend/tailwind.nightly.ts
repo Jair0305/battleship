@@ -68,7 +68,11 @@ const nightly: Partial<Config> = {
       padding: { entry: "var(--entry-top)" },
       maxWidth: { panel: "var(--panel-width)" },
       maxHeight: { dialog: "calc(100dvh - 2rem)" },
-      margin: { "optical-display": "var(--optical-display)" },
+      margin: {
+        "optical-display": "var(--optical-display)",
+        // Un botón chico sin caja se alinea por su letra: esto le quita su aire y su contorno, que no se ve.
+        hang: "calc(-0.75rem - var(--control-outline))",
+      },
       gridTemplateColumns: { entry: "minmax(0, 1fr) var(--panel-width)", "entry-narrow": "minmax(0, var(--panel-width))" },
       borderWidth: { control: "var(--control-outline)", field: "var(--field-outline)" },
       borderRadius: {
