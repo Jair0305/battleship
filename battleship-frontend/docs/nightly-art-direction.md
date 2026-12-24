@@ -1,3 +1,5 @@
+> **Retirada el 24 de diciembre de 2026.** Describe el aspecto anterior a la marca NightlyGames. La guía vigente es [design-system.md](design-system.md).
+
 # Nightly Games / Direccion de arte y movimiento
 
 Version compartida 1.0. Existe una copia identica en cada frontend:
