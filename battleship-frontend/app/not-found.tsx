@@ -1,16 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { gameButtonClassName } from "./components/nightly/primitives";
-import { Page } from "./components/Page";
+import { MessagePage } from "./components/MessagePage";
+import { ButtonLink } from "./components/ui";
 
 export const metadata: Metadata = { title: "Página no encontrada" };
 
 export default function NotFound() {
   return (
-    <Page className="notice-page">
-      <h1 className="font-display text-3xl leading-tight">Esta página no existe</h1>
-      <p className="text-night-muted">Revisa el enlace o vuelve al inicio.</p>
-      <Link href="/" className={gameButtonClassName()}>Ir al inicio</Link>
-    </Page>
+    <MessagePage title="Esta página no existe" text="Revisa el enlace o vuelve al inicio.">
+      <ButtonLink variant="primary" href="/">Ir al inicio</ButtonLink>
+    </MessagePage>
   );
 }

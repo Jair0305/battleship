@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { useSessionUser } from "../../hooks/useSessionUser";
 import { useRatingChange, useTable } from "../../hooks/useTable";
@@ -18,9 +17,9 @@ import {
 } from "../../lib/table";
 import type { SessionUser, TableSnapshot } from "../../lib/types";
 import { EntryScreen } from "../EntryScreen";
+import { MessagePage } from "../MessagePage";
 import { Page } from "../Page";
-import { Button, Loading, Section } from "../ui";
-import { GameButton, gameButtonClassName } from "../nightly/primitives";
+import { Button, ButtonLink, Loading, Section } from "../ui";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FleetPlacement } from "./FleetPlacement";
 import { TableBattle } from "./TableBattle";
@@ -50,11 +49,9 @@ function TableInvitation({ mesaId }: { mesaId: number }) {
 
 function NoTable() {
   return (
-    <Page className="notice-page">
-      <h1 className="font-display text-3xl leading-tight">Esta mesa ya no existe</h1>
-      <p className="text-night-muted">Busca rival o crea otra desde el inicio.</p>
-      <Link href="/" className={gameButtonClassName()}>Ir al inicio</Link>
-    </Page>
+    <MessagePage title="Esta mesa ya no existe" text="Busca rival o crea otra desde el inicio.">
+      <ButtonLink variant="primary" href="/">Ir al inicio</ButtonLink>
+    </MessagePage>
   );
 }
 
@@ -75,14 +72,10 @@ function TableArrival({ mesaId, session }: { mesaId: number; session: SessionUse
   if (!failure) return <Page><Loading label="Entrando a la mesa" /></Page>;
   if (failure instanceof ApiError && failure.status === 404) return <NoTable />;
   return (
-    <Page className="notice-page">
-      <h1 className="font-display text-3xl leading-tight">No pudiste entrar a la mesa</h1>
-      <p className="text-night-muted">{errorText(failure)}</p>
-      <div className="flex flex-wrap gap-2">
-        <GameButton onClick={() => { setFailure(null); setAttempt(attempt + 1); }}>Intentar de nuevo</GameButton>
-        <Link href="/" className={gameButtonClassName("secondary")}>Ir al inicio</Link>
-      </div>
-    </Page>
+    <MessagePage title="No pudiste entrar a la mesa" text={errorText(failure)}>
+      <Button variant="primary" onClick={() => { setFailure(null); setAttempt(attempt + 1); }}>Intentar de nuevo</Button>
+      <ButtonLink href="/">Ir al inicio</ButtonLink>
+    </MessagePage>
   );
 }
 
@@ -123,10 +116,26 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
   const playing = isPlaying(table);
   const placing = playing && privateView !== null && !privateView.ownShipsPlaced;
   const rival = match?.rival.name ?? "tu rival";
+  const name = `${table.nombre}, ${table.salaNombre}`;
+
+  if (!match) {
+    return (
+      <Page className="grid content-start gap-section lg:grid-cols-side">
+        <div>
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <h1 className="min-w-0 text-control font-medium text-subtle wrap-anywhere">{name}</h1>
+            <Button variant="ghost" size="sm" pending={game.busy === "leave"} onClick={game.leave} className="-mr-3">Salir de la mesa</Button>
+          </div>
+          <TableSeats game={game} />
+        </div>
+        <Section title="Chat"><TableChat chat={chat} /></Section>
+      </Page>
+    );
+  }
 
   return (
-    <Page match={match !== null}>
-      <h1 className="sr-only">{table.nombre}, {table.salaNombre}</h1>
+    <Page match>
+      <h1 className="sr-only">{name}</h1>
 
       {placing ? (
         <FleetPlacement
@@ -148,7 +157,7 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
             void game.run("ships", () => api.ships(table.id, fleet));
           }}
         />
-      ) : match ? (
+      ) : (
         <TableBattle
           game={game}
           match={match}
@@ -158,9 +167,9 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
           completed={completed === partidaId}
           onResign={() => setAsking(true)}
         />
-      ) : <TableSeats game={game} />}
+      )}
 
-      {(placing || !match) && <Section title="Chat" className="mt-12"><TableChat chat={chat} /></Section>}
+      {placing && <Section title="Chat" className="mt-12"><TableChat chat={chat} /></Section>}
 
       <ConfirmDialog
         open={asking && playing && privateView !== null}

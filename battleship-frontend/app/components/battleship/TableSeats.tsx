@@ -1,66 +1,74 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { TableGame } from "../../hooks/useTable";
 import { api } from "../../lib/api";
 import { freeSeat, rivalSeat, seatedNames } from "../../lib/table";
-import type { SeatSnapshot } from "../../lib/types";
-import { GameButton } from "../nightly/primitives";
+import type { SeatSnapshot, TableSnapshot } from "../../lib/types";
+import { Button, Card, Notice, TextInput } from "../ui";
 import { Countdown } from "./Countdown";
 
 /** The table before the match: waiting for a rival, and both confirming. */
 export function TableSeats({ game }: { game: TableGame }) {
-  const { table, busy, news, problem, offline } = game;
+  const { table, until, news, problem, offline } = game;
   const rival = rivalSeat(table);
-  const seat = freeSeat(table);
-  const notice = problem ?? (offline ? "Sin conexión. Reconectando." : news);
+  const confirmed = mySeat(table).ready;
+  const { title, text, action } = rival ? confirming(game, rival) : table.mySeat ? waiting() : looking(game);
 
   return (
-    <section className="nightly-frame table-seats" aria-labelledby="seats-title">
-      <p role="status" className={problem ? "text-[#ffb3b8]" : undefined}>{notice}</p>
-      {rival ? <Confirming game={game} rival={rival} />
-        : table.mySeat ? (
-          <>
-            <h2 id="seats-title">Esperando rival</h2>
-            <p>Quien busque rival puede llegar a esta mesa. Si quieres jugar con alguien, mándale el enlace.</p>
-            <ShareTable />
-          </>
-        ) : (
-          <>
-            <h2 id="seats-title">{seatedNames(table).join(" contra ") || "Mesa libre"}</h2>
-            <p>{seat ? (seatedNames(table).length ? "Espera rival." : "Nadie juega aquí todavía.") : "Están por empezar. Aquí verás la partida."}</p>
-            {seat && (
-              <GameButton size="lg" pending={busy === "sit"} onClick={() => game.run("sit", () => api.sit(table.id, seat))}>
-                Sentarse
-              </GameButton>
-            )}
-          </>
-        )}
-      <GameButton variant="ghost" pending={busy === "leave"} onClick={game.leave}>Salir de la mesa</GameButton>
-    </section>
+    <Card aria-labelledby="seats-title">
+      <div className="flex items-start justify-between gap-4">
+        <h2 id="seats-title" className="min-w-0 text-title wrap-anywhere lg:text-title-lg">{title}</h2>
+        {rival && until !== null && <Countdown until={until} urgentAt={5} announce={!confirmed} className="text-title lg:text-title-lg" />}
+      </div>
+      <Notice tone={problem ? "error" : "info"} className="mt-3">
+        {problem ?? (offline ? "Sin conexión. Reconectando." : news)}
+      </Notice>
+      <p role="status" className="mt-3 max-w-lg text-subtle wrap-anywhere">{text}</p>
+      {/* On a phone the button is as wide as the thumb needs. */}
+      {action && <div className="mt-6 grid sm:justify-items-start">{action}</div>}
+    </Card>
   );
 }
 
-function Confirming({ game, rival }: { game: TableGame; rival: SeatSnapshot }) {
-  const { table, until, busy } = game;
-  const me = table.mySeat === "A" ? table.seatA : table.seatB;
-  const name = rival.displayName;
-  return (
-    <>
-      <div className="flex items-start justify-between gap-4">
-        <h2 id="seats-title">{name} es tu rival</h2>
-        {until !== null && <Countdown until={until} urgentAt={5} announce={!me.ready} className="text-3xl leading-tight" />}
-      </div>
-      <p role="status">
-        {me.ready ? `Falta que ${name} confirme.`
-          : rival.ready ? `${name} ya está listo. Si no confirmas a tiempo, pierdes tu lugar.`
-          : "Cuando confirmen los dos, tienen un minuto para colocar su flota."}
-      </p>
-      <GameButton size="lg" pending={busy === "ready" || me.ready} onClick={() => game.run("ready", () => api.ready(table.id))}>
+type Stage = { title: string; text: string; action?: ReactNode };
+
+const mySeat = (table: TableSnapshot) => (table.mySeat === "A" ? table.seatA : table.seatB);
+
+function confirming({ table, busy, run }: TableGame, { displayName: name, ready }: SeatSnapshot): Stage {
+  const confirmed = mySeat(table).ready;
+  return {
+    title: `${name} es tu rival`,
+    text: confirmed ? `Falta que ${name} confirme.`
+      : ready ? `${name} ya está listo. Si no confirmas a tiempo, pierdes tu lugar.`
+      : "Cuando confirmen los dos, tienen un minuto para colocar su flota.",
+    action: (
+      <Button variant="primary" size="lg" pending={busy === "ready" || confirmed} onClick={() => run("ready", () => api.ready(table.id))}>
         Estoy listo
-      </GameButton>
-    </>
-  );
+      </Button>
+    ),
+  };
+}
+
+function waiting(): Stage {
+  return {
+    title: "Esperando rival",
+    text: "Quien busque rival puede llegar a esta mesa. Si quieres jugar con alguien, mándale el enlace.",
+    action: <ShareTable />,
+  };
+}
+
+/** For whoever arrived when both seats were taken. */
+function looking({ table, busy, run }: TableGame): Stage {
+  const names = seatedNames(table);
+  const seat = freeSeat(table);
+  return {
+    title: names.join(" contra ") || "Mesa libre",
+    text: !seat ? "Están por empezar. Aquí verás la partida." : names.length ? "Espera rival." : "Nadie juega aquí todavía.",
+    action: seat && (
+      <Button variant="primary" size="lg" pending={busy === "sit"} onClick={() => run("sit", () => api.sit(table.id, seat))}>Sentarse</Button>
+    ),
+  };
 }
 
 function ShareTable() {
@@ -80,30 +88,20 @@ function ShareTable() {
   };
 
   return (
-    <div className="grid gap-2">
-      <input
-        ref={field}
-        readOnly
-        value={url}
-        aria-label="Enlace de la mesa"
-        className="nightly-input"
-        onFocus={(event) => event.target.select()}
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <GameButton size="lg" onClick={copy}>Copiar enlace</GameButton>
+    <div className="grid w-full gap-3">
+      <div className="flex flex-wrap gap-3">
+        <div className="min-w-0 max-w-lg grow basis-64">
+          <TextInput ref={field} readOnly value={url} aria-label="Enlace de la mesa" onFocus={(event) => event.target.select()} />
+        </div>
+        <Button variant="primary" onClick={copy}>Copiar enlace</Button>
         {onPhone && (
-          <GameButton
-            size="lg"
-            variant="secondary"
-            onClick={() => void navigator.share({ title: "Battleship", text: "Juega Battleship conmigo.", url }).catch(() => {})}
-          >
-            Compartir
-          </GameButton>
+          <Button onClick={() => void navigator.share({ title: "Battleship", text: "Juega Battleship conmigo.", url }).catch(() => {})}>Compartir</Button>
         )}
-        <p role="status">
-          {copied ? "Enlace copiado." : copied === false && "No se pudo copiar. Ya está seleccionado: cópialo tú."}
-        </p>
       </div>
+      {/* It has its line from the start, so nothing below moves when it is copied. */}
+      <p role="status" className="min-h-6 text-small text-subtle">
+        {copied ? "Enlace copiado." : copied === false && "No se pudo copiar. Ya está seleccionado: cópialo tú."}
+      </p>
     </div>
   );
 }

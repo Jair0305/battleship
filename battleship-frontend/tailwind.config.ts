@@ -31,6 +31,9 @@ const config: Config = {
           signal: "#8ac7ff",
         },
       },
+      gridTemplateColumns: {
+        side: "minmax(0, 1fr) 20rem",
+      },
       fontFamily: {
         display: ["var(--font-geist)", "system-ui", "sans-serif"],
         mono: ["var(--font-geist)", "system-ui", "sans-serif"],

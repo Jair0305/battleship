@@ -43,7 +43,7 @@ export function TableChat({ chat }: { chat: TableChatState }) {
         )) : <p className="text-subtle">Todavía no hay mensajes.</p>}
       </div>
       <form
-        className="flex items-center gap-3"
+        className="flex gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           atEnd.current = true;
