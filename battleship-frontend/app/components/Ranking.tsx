@@ -1,64 +1,63 @@
 "use client";
 
-import Link from "next/link";
 import { useLiveData } from "../hooks/useRealtime";
 import { api } from "../lib/api";
 import type { RankingEntry, SessionUser } from "../lib/types";
-import { cn } from "./nightly/primitives";
+import { Empty, List, ListRow, Loading, Notice, Section, Table, TextLink, type TableColumn } from "./ui";
 
 const SHORT = 5;
 
-/** Best accounts by rating. The short one goes beside something else and links to the whole list. */
-export function Ranking({ short = false, me }: { short?: boolean; me: SessionUser | null }) {
-  const { data, problem } = useLiveData("/topic/ranking/historico", api.ranking);
-  const Title = short ? "h2" : "h1";
+const COLUMNS: TableColumn<RankingEntry>[] = [
+  { label: "Lugar", kind: "place", value: (entry) => entry.rank },
+  { label: "Nombre", kind: "name", value: (entry) => entry.nombre },
+  { label: "Rating", strong: true, value: (entry) => entry.puntos },
+  { label: "Ganadas", value: (entry) => entry.wins },
+  { label: "Perdidas", wideOnly: true, value: (entry) => entry.losses },
+];
+
+type Props = { me: SessionUser | null };
+
+/** Every account by rating. */
+export function FullRanking({ me }: Props) {
+  const ranking = useRanking();
   return (
-    <section aria-labelledby="ranking-title">
-      <div className="lobby-title">
-        <Title id="ranking-title" className={cn("font-display leading-none", short ? "text-xl" : "text-3xl sm:text-4xl")}>Clasificación</Title>
-        {short && data && data.length > SHORT && <Link href="/clasificacion" className="nightly-link">Ver completa</Link>}
-      </div>
-      {!data ? <p role="status" className="text-night-muted">{problem ?? "Cargando la clasificación."}</p>
-        : !data.length ? <p className="text-night-muted">Todavía no hay partidas entre dos cuentas.</p>
-        : short ? <ShortRanking entries={data.slice(0, SHORT)} me={me} />
-        : <FullRanking entries={data} me={me} />}
+    <section aria-labelledby="ranking-title" className="max-w-3xl">
+      <h1 id="ranking-title" className="mb-6 text-title-lg">Clasificación</h1>
+      {instead(ranking) ?? <Table aria-labelledby="ranking-title" columns={COLUMNS} rows={ranking.data!} rowKey={(entry) => entry.jugadorId} isOwn={isMe(me)} />}
     </section>
   );
 }
 
-const isMe = (entry: RankingEntry, me: SessionUser | null) => me !== null && !me.guest && entry.jugadorId === me.usuarioId;
-
-function ShortRanking({ entries, me }: { entries: RankingEntry[]; me: SessionUser | null }) {
+/** The first ones, beside something else. */
+export function ShortRanking({ me }: Props) {
+  const ranking = useRanking();
+  const { data } = ranking;
   return (
-    <ol className="ranking-short">
-      {entries.map((entry) => (
-        <li key={entry.jugadorId} aria-current={isMe(entry, me) || undefined}>
-          <span className="text-night-muted">{entry.rank}</span>
-          <span className="[overflow-wrap:anywhere]">{entry.nombre}</span>
-          <strong>{entry.puntos}</strong>
-        </li>
-      ))}
-    </ol>
+    <Section title="Clasificación" action={data && data.length > SHORT ? <TextLink href="/clasificacion">Ver completa</TextLink> : undefined}>
+      {instead(ranking) ?? (
+        <List ordered>
+          {data!.slice(0, SHORT).map((entry) => (
+            <ListRow
+              key={entry.jugadorId}
+              lead={entry.rank}
+              title={entry.nombre}
+              action={<span className="font-semibold tabular-nums">{entry.puntos}</span>}
+              own={isMe(me)(entry)}
+            />
+          ))}
+        </List>
+      )}
+    </Section>
   );
 }
 
-function FullRanking({ entries, me }: { entries: RankingEntry[]; me: SessionUser | null }) {
-  return (
-    <table className="ranking-full">
-      <thead>
-        <tr><th scope="col">Lugar</th><th scope="col">Nombre</th><th scope="col">Rating</th><th scope="col">Ganadas</th><th scope="col">Perdidas</th></tr>
-      </thead>
-      <tbody>
-        {entries.map((entry) => (
-          <tr key={entry.jugadorId} aria-current={isMe(entry, me) || undefined}>
-            <td>{entry.rank}</td>
-            <th scope="row">{entry.nombre}</th>
-            <td><strong>{entry.puntos}</strong></td>
-            <td>{entry.wins}</td>
-            <td>{entry.losses}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+const useRanking = () => useLiveData("/topic/ranking/historico", api.ranking);
+
+const isMe = (me: SessionUser | null) => (entry: RankingEntry) => me !== null && !me.guest && entry.jugadorId === me.usuarioId;
+
+/** What is shown while there are no accounts to show. */
+function instead({ data, problem }: ReturnType<typeof useRanking>) {
+  if (data?.length) return null;
+  if (data) return <Empty>Todavía no hay partidas entre dos cuentas.</Empty>;
+  return problem ? <Notice tone="error">{problem}</Notice> : <Loading label="Cargando la clasificación" />;
 }

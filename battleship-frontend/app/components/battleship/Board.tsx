@@ -106,6 +106,41 @@ export function PlacementBoard({
   );
 }
 
+/**
+ * A corner of a board, only to be looked at. One letter per cell: `-` closed, `.` open, `o` a shot that found water,
+ * `x` one that found a ship and `#` a ship of yours.
+ */
+export function SeaCrop({ rows }: { rows: string[] }) {
+  const at = (cell: string) => {
+    const { row, col } = parseCell(cell)!;
+    return rows[row]?.[col];
+  };
+  return (
+    <span aria-hidden="true" className="ui-board sea-crop">
+      {rows.map((row, y) => (
+        <span key={y} className="flex">
+          {[...row].map((kind, x) => {
+            const cell = cellFrom(y, x)!;
+            const hull = kind === "x" || kind === "#" ? hullSection(cell, (other) => at(other) === kind) : null;
+            return (
+              <span
+                key={x}
+                data-open={kind !== "-" || undefined}
+                data-hull={hull?.axis}
+                data-bow={hull?.bow || undefined}
+                data-stern={hull?.stern || undefined}
+                className={cx("ui-cell sea-cell", kind === "x" ? "text-danger" : "text-text")}
+              >
+                {kind === "x" ? MARKS.hit : kind === "o" && MARKS.water}
+              </span>
+            );
+          })}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 type CellView = {
   /** Flat floor. The cells that look like the brand's tile are the ones worth pressing. */
   open: boolean;

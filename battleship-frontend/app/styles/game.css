@@ -160,6 +160,63 @@
   pointer-events: none;
 }
 
+/* ---------- What leads to a match: each one with a corner of its board ---------- */
+
+/* Two ways to play, in the lobby. */
+.mode {
+  --cell: 56px;
+  --words: 360px; /* what the text and the buttons take from the left */
+  --seen: 3.5; /* cells that show before the edge cuts them */
+  --least: 188px;
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.mode-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* Three levels, in practice. */
+.level {
+  --cell: 40px;
+  --words: 480px;
+  --seen: 5.5;
+  container-type: inline-size;
+}
+
+.sea-crop {
+  --hull-gap: 2px;
+  position: absolute;
+  bottom: calc(-0.5 * var(--cell));
+  left: max(var(--words), 100% - var(--seen) * var(--cell));
+  display: none;
+  pointer-events: none;
+}
+
+.level .sea-crop {
+  top: 0;
+}
+
+/* With less room, the edge would leave a sliver of it. */
+@container (min-width: 420px) {
+  .mode-body {
+    min-height: var(--least);
+  }
+
+  .mode .sea-crop {
+    display: grid;
+  }
+}
+
+@container (min-width: 600px) {
+  .level .sea-crop {
+    display: grid;
+  }
+}
+
 /* ---------- The ships of one side: a bar each, hollow once sunk ---------- */
 
 /* Those of one size never split between two rows. */
