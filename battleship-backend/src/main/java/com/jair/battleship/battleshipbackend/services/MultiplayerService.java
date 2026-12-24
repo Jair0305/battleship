@@ -387,9 +387,7 @@ public class MultiplayerService {
     private Mesa startOver(Mesa mesa, String name) {
         mesa.setNombre(name == null ? freeTableName(mesa) : name);
         mesa.getSpectatorSessionIds().clear();
-        mesa.setRematchA(false);
-        mesa.setRematchB(false);
-        clearReadyState(mesa);
+        clearVotes(mesa);
         mesa.setEstado(EstadoPartida.WAITING_FOR_PLAYERS);
         return mesaRepository.save(mesa);
     }
@@ -417,7 +415,7 @@ public class MultiplayerService {
         } else {
             mesa.setSeatB(jugador);
         }
-        clearReadyState(mesa);
+        clearVotes(mesa);
         mesa.getSpectatorSessionIds().add(session.getId());
         syncMesaState(mesa);
         mesaRepository.save(mesa);
@@ -467,24 +465,35 @@ public class MultiplayerService {
         if (activeMatch(mesa).isPresent()) {
             throw conflict("La partida ya esta en preparacion o en curso");
         }
-        if (isSeat(mesa.getSeatA(), session)) {
-            mesa.setReadyA(true);
-        } else if (isSeat(mesa.getSeatB(), session)) {
-            mesa.setReadyB(true);
-        } else {
+        String seat = seatOf(mesa, session);
+        if (seat == null) {
             throw forbidden("Solo jugadores sentados pueden marcarse listos");
         }
-        if (mesa.isReadyA() && mesa.isReadyB()) {
-            createMatchForMesa(mesa);
+        if (shownPartida(mesa).isPresent()) {
+            // Both are still marked ready from the match that just ended, so one of them alone could start another.
+            voteForRematch(mesa, seat);
         } else {
-            if (mesa.getReadyDeadlineAt() == null) {
-                mesa.setReadyDeadlineAt(Instant.now().plus(READY_LIMIT));
-            }
-            syncMesaState(mesa);
+            markReady(mesa, seat);
         }
         mesa = mesaRepository.save(mesa);
         broadcastTable(mesa);
         return tableSnapshot(mesa, session);
+    }
+
+    private void markReady(Mesa mesa, String seat) {
+        if ("A".equals(seat)) {
+            mesa.setReadyA(true);
+        } else {
+            mesa.setReadyB(true);
+        }
+        if (mesa.isReadyA() && mesa.isReadyB()) {
+            createMatchForMesa(mesa);
+            return;
+        }
+        if (mesa.getReadyDeadlineAt() == null) {
+            mesa.setReadyDeadlineAt(Instant.now().plus(READY_LIMIT));
+        }
+        syncMesaState(mesa);
     }
 
     @Transactional
@@ -630,7 +639,7 @@ public class MultiplayerService {
         } else {
             mesa.setSeatA(null);
         }
-        clearReadyState(mesa);
+        clearVotes(mesa);
         syncMesaState(mesa);
         mesaRepository.save(mesa);
         broadcastRoomAndTable(mesa);
@@ -647,7 +656,7 @@ public class MultiplayerService {
             partida.setEstado(EstadoPartida.CANCELLED);
             partida.setFin(Instant.now());
             partidaRepository.save(partida);
-            clearReadyState(mesa);
+            clearVotes(mesa);
             syncMesaState(mesa);
             mesaRepository.save(mesa);
             broadcastRoomAndTable(mesa);
@@ -885,12 +894,24 @@ public class MultiplayerService {
         if (!FINISHED_STATES.contains(current.getEstado())) {
             throw conflict("La revancha solo esta disponible al terminar");
         }
-        if (isSeat(mesa.getSeatA(), session)) {
-            mesa.setRematchA(true);
-        } else if (isSeat(mesa.getSeatB(), session)) {
-            mesa.setRematchB(true);
-        } else {
+        String seat = seatOf(mesa, session);
+        if (seat == null) {
             throw forbidden("Solo jugadores sentados pueden pedir revancha");
+        }
+        if (mesa.getSeatA() == null || mesa.getSeatB() == null) {
+            throw conflict("Tu rival ya se fue de la mesa.");
+        }
+        voteForRematch(mesa, seat);
+        mesa = mesaRepository.save(mesa);
+        broadcastTable(mesa);
+        return tableSnapshot(mesa, session);
+    }
+
+    private void voteForRematch(Mesa mesa, String seat) {
+        if ("A".equals(seat)) {
+            mesa.setRematchA(true);
+        } else {
+            mesa.setRematchB(true);
         }
         if (mesa.isRematchA() && mesa.isRematchB()) {
             mesa.setRematchA(false);
@@ -899,9 +920,6 @@ public class MultiplayerService {
             mesa.setReadyB(true);
             createMatchForMesa(mesa);
         }
-        mesa = mesaRepository.save(mesa);
-        broadcastTable(mesa);
-        return tableSnapshot(mesa, session);
     }
 
     @Transactional
@@ -1379,7 +1397,7 @@ public class MultiplayerService {
         } else {
             mesa.setSeatB(null);
         }
-        clearReadyState(mesa);
+        clearVotes(mesa);
     }
 
     private Jugador getOrCreateJugador(SesionJugador session, Sala sala) {
@@ -1486,14 +1504,17 @@ public class MultiplayerService {
     private void syncMesaState(Mesa mesa) {
         mesa.setEstado(stateOf(mesa, shownPartida(mesa)));
         if (mesa.getEstado() == EstadoPartida.WAITING_FOR_PLAYERS) {
-            clearReadyState(mesa);
+            clearVotes(mesa);
         }
     }
 
-    private void clearReadyState(Mesa mesa) {
+    /** Votes belong to the two people who were seated when they were cast. */
+    private void clearVotes(Mesa mesa) {
         mesa.setReadyA(false);
         mesa.setReadyB(false);
         mesa.setReadyDeadlineAt(null);
+        mesa.setRematchA(false);
+        mesa.setRematchB(false);
     }
 
     private boolean isSeat(Jugador jugador, SesionJugador session) {
