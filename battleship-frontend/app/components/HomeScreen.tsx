@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSessionUser } from "../hooks/useSessionUser";
 import { api, createGuest, errorText } from "../lib/api";
+import { storedSession } from "../lib/session";
 import { EntryScreen, type EntryTab } from "./EntryScreen";
 import { Lobby } from "./Lobby";
 
@@ -13,7 +14,8 @@ export function HomeScreen({ tab = "guest" }: { tab?: EntryTab }) {
   const session = useSessionUser();
   /** A guest looking for a rival goes from here straight to the table, without seeing the lobby. */
   const [searching, setSearching] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  /** Why a guest who did get in found no table. Only that session's lobby tells it. */
+  const [problem, setProblem] = useState<{ token: string; text: string } | null>(null);
   const inside = session !== null && !searching;
   const isHome = tab === "guest";
 
@@ -23,7 +25,7 @@ export function HomeScreen({ tab = "guest" }: { tab?: EntryTab }) {
 
   if (inside) {
     return isHome
-      ? <Lobby session={session} problem={problem} />
+      ? <Lobby session={session} problem={problem?.token === session.token ? problem.text : null} />
       : <p role="status" className="notice-page text-night-muted">Entrando.</p>;
   }
 
@@ -34,8 +36,8 @@ export function HomeScreen({ tab = "guest" }: { tab?: EntryTab }) {
       const table = await api.quickMatch();
       router.push(`/juego/${table.id}`);
     } catch (error) {
-      // If the guest got in, the lobby takes over from here and tells the problem.
-      setProblem(errorText(error));
+      const token = storedSession()?.token;
+      if (token) setProblem({ token, text: errorText(error) });
       setSearching(false);
       throw error;
     }

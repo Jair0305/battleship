@@ -47,7 +47,6 @@ export function useTable(arrival: Arrival) {
     return () => clearTimeout(timer);
   }, [until, refresh]);
 
-
   /** One action at a time. Resolves to whether it was done. */
   const run = async (action: TableAction, ask: () => Promise<TableSnapshot | null>) => {
     if (acting.current) return false;
@@ -110,7 +109,6 @@ export function useTable(arrival: Arrival) {
     }),
   };
 }
-
 
 /** What the finished match did to this person's rating: null while it is unknown or if it did not count. */
 export function useRatingChange(table: TableSnapshot, hasAccount: boolean) {
