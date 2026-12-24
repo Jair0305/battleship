@@ -1,5 +1,5 @@
 file	status	sha256	note
-app/styles/nightly.css	shared	6b472b76165ec21b39a6962d0fc5b6a154e79d2beac0291ea1700f0c8d89c369	
+app/styles/nightly.css	shared	c265c2c65b29fe47a97ed79d7eafb48b712640e57eec1d74df11a811a697e941	tile-line sube a #636363: 3.14 a 1 junto al piso
 tailwind.nightly.ts	shared	537c56ce8c61e17d8fe206aa93d464713808a97e627c682c5a546f80d0bdb56f	
 app/components/ui/AccessPanel.tsx	shared	0adb42caa6f695a22e0bba9f94496fd731813e158719b2278290840b3a38e2ff	
 app/components/ui/Brand.tsx	shared	f9280e8b29f911aeebe38c8193ab9544e8eb3ba717063082c75ef0b84e2c48ea	

@@ -12,7 +12,7 @@
   --color-gray-400: #a3a3a3;
   --color-gray-450: #808080;
   --color-gray-500: #757575;
-  --color-gray-600: #5e5e5e;
+  --color-gray-600: #636363;
   --color-gray-700: #4a4a4a;
   --color-gray-800: #333333;
   --color-gray-840: #262626;
@@ -114,7 +114,7 @@
    * Sin viewBox y con medidas en %, el contorno de 1 px queda nítido a cualquier tamaño de casilla.
    */
   --cell: 40px;
-  --tile-closed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='1.5' y='1.5' rx='20%25' width='100%25' height='100%25' style='width:calc(100%25 - 3px);height:calc(100%25 - 3px)' fill='%23262626' stroke='%235e5e5e'/%3E%3C/svg%3E");
+  --tile-closed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='1.5' y='1.5' rx='20%25' width='100%25' height='100%25' style='width:calc(100%25 - 3px);height:calc(100%25 - 3px)' fill='%23262626' stroke='%23636363'/%3E%3C/svg%3E");
   --tile-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='1.5' y='1.5' rx='20%25' width='100%25' height='100%25' style='width:calc(100%25 - 3px);height:calc(100%25 - 3px)' fill='%23262626' stroke='%23f2f2f2'/%3E%3C/svg%3E");
   --tile-pressed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='1.5' y='1.5' rx='20%25' width='100%25' height='100%25' style='width:calc(100%25 - 3px);height:calc(100%25 - 3px)' fill='%23161616' stroke='%233d3d3d'/%3E%3C/svg%3E");
 
