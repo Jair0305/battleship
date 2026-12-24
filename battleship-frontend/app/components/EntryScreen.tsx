@@ -1,235 +1,194 @@
 "use client";
 
-import type { FormEvent } from "react";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { createGuest, login, register } from "../lib/api";
-import { BOARD_SIZE, FLEET, type SessionUser } from "../lib/types";
-import {
-  ErrorState,
-  GameBadge,
-  GameButton as NightlyButton,
-  GameHero,
-  GamePanel,
-  cn,
-} from "./nightly/primitives";
+import { useSessionNotice } from "../hooks/useSessionUser";
+import { ApiError, errorText, login, register } from "../lib/api";
+import { GameButton, cn, gameButtonClassName } from "./nightly/primitives";
 
-type AuthMode = "login" | "register" | "guest";
+export type EntryTab = "guest" | "login" | "register";
 
-const tabs: Array<{ key: AuthMode; label: string }> = [
-  { key: "login", label: "Entrar" },
-  { key: "register", label: "Registro" },
+type Fields = { name: string; username: string; password: string; repeat: string };
+/** What is wrong, next to its field. `form` is for everything else. */
+type Problems = Partial<Record<keyof Fields | "form", string>>;
+
+const TABS: Array<{ key: EntryTab; label: string }> = [
   { key: "guest", label: "Invitado" },
+  { key: "login", label: "Entrar" },
+  { key: "register", label: "Crear cuenta" },
 ];
 
-// Real fleet composition grouped by hull size, derived from the shared rules.
-const fleetClasses = Array.from(
-  FLEET.reduce((groups, ship) => {
-    const current = groups.get(ship.size);
-    groups.set(ship.size, { name: current?.name ?? ship.name.replace(/\s+\d+$/, ""), size: ship.size, count: (current?.count ?? 0) + 1 });
-    return groups;
-  }, new Map<number, { name: string; size: number; count: number }>()).values(),
-).sort((a, b) => b.size - a.size);
+/** The only way in: the home page, /login, /register and a link to a table show this same screen. */
+export function EntryScreen({
+  tab: firstTab = "guest",
+  about = "Diez barcos por bando en un mar de 10×10, contra alguien o contra la CPU.",
+  play,
+  practice = false,
+  onPlay,
+}: {
+  tab?: EntryTab;
+  about?: ReactNode;
+  /** What the guest's button does. */
+  play: string;
+  /** Offer a match against the computer, which needs no session. */
+  practice?: boolean;
+  onPlay: (name: string) => Promise<unknown>;
+}) {
+  const id = useId();
+  const notice = useSessionNotice();
+  const form = useRef<HTMLFormElement>(null);
+  const [tab, setTab] = useState(firstTab);
+  const [fields, setFields] = useState<Fields>({ name: "", username: "", password: "", repeat: "" });
+  const [problems, setProblems] = useState<Problems>({});
+  const [pending, setPending] = useState(false);
 
-const heroEyebrow = <GameBadge tone="accent">Nightly Games / Duelo naval</GameBadge>;
-const heroTitle = <>Battle<span className="text-night-signal">ship</span></>;
-const heroStats = (
-  <div className="space-y-4">
-    <div className="night-scene" aria-hidden="true" />
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-sm leading-6 text-night-muted">Dos flotas de {FLEET.length} barcos.<br />Un océano de {BOARD_SIZE} × {BOARD_SIZE} casillas.</p>
-      <Link className="night-feature-link" href="/practica">Jugar contra CPU <span aria-hidden="true">→</span></Link>
-    </div>
-    <dl className="hidden gap-px overflow-hidden rounded-night-sm border border-night-signal/20 bg-white/[0.06] lg:grid lg:grid-cols-2">
-      {fleetClasses.map((ship) => (
-        <div key={ship.size} className="flex items-center justify-between gap-3 bg-[#0d0e0f] px-3 py-2.5">
-          <dt className="min-w-0 truncate font-mono text-[0.65rem] uppercase tracking-[0.14em] text-night-muted">
-            {ship.name} <span className="text-night-faint">x{ship.count}</span>
-          </dt>
-          <dd className="flex gap-1" aria-label={`${ship.size} casillas`}>
-            {Array.from({ length: ship.size }, (_, index) => (
-              <span key={index} className="h-2.5 w-2.5 border border-night-signal/50 bg-night-signal/20" />
-            ))}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  </div>
-);
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [problems]);
 
-export default function EntryScreen({ onAuthenticated }: { onAuthenticated?: (session: SessionUser) => void }) {
-  const [mode, setMode] = useState<AuthMode>("login");
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [passwordConfirm, setPasswordConfirm] = useState("");
-  const [guestName, setGuestName] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const choose = (next: EntryTab) => {
+    setTab(next);
+    setProblems({});
+  };
 
-  const submitLogin = async (event: FormEvent) => {
+  const moveTab = (event: KeyboardEvent) => {
+    const index = TABS.findIndex(({ key }) => key === tab);
+    const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: TABS.length - 1 }[event.key];
+    if (next === undefined) return;
     event.preventDefault();
-    setError(null);
-    if (!username.trim() || !password) {
-      setError("Usuario y contraseña requeridos");
-      return;
-    }
-    setLoading(true);
+    const { key } = TABS[(next + TABS.length) % TABS.length];
+    choose(key);
+    document.getElementById(`${id}-${key}`)?.focus();
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (pending) return;
+    const found = tab === "guest" ? {} : check(tab, fields);
+    setProblems(found);
+    if (Object.keys(found).length) return;
+    setPending(true);
     try {
-      const session = await login(username.trim(), password);
-      onAuthenticated?.(session);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo iniciar sesión");
-    } finally {
-      setLoading(false);
+      if (tab === "guest") await onPlay(fields.name);
+      else if (tab === "login") await login(fields.username.trim(), fields.password);
+      else await register(fields.username.trim(), fields.password, fields.repeat);
+      // It stays pending: whoever showed this screen replaces it now that there is a session.
+    } catch (error) {
+      setProblems(explain(tab, error));
+      setPending(false);
     }
   };
 
-  const submitRegister = async (event: FormEvent) => {
-    event.preventDefault();
-    setError(null);
-    if (!username.trim() || !password) {
-      setError("Usuario y contraseña requeridos");
-      return;
-    }
-    if (password !== passwordConfirm) {
-      setError("Las contraseñas no coinciden");
-      return;
-    }
-    setLoading(true);
-    try {
-      const session = await register(username.trim(), password, passwordConfirm);
-      onAuthenticated?.(session);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo crear la cuenta");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const submitGuest = async (event: FormEvent) => {
-    event.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      const session = await createGuest(guestName.trim() || undefined);
-      onAuthenticated?.(session);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo entrar como invitado");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const form = mode === "login"
-    ? (
-      <form onSubmit={submitLogin} className="space-y-4">
-        <Field label="Usuario" value={username} onChange={setUsername} autoComplete="username" />
-        <Field label="Contraseña" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
-        <PrimaryButton loading={loading} label="Entrar" loadingLabel="Entrando..." />
-      </form>
-    )
-    : mode === "register"
-      ? (
-        <form onSubmit={submitRegister} className="space-y-4">
-          <Field label="Usuario" value={username} onChange={setUsername} autoComplete="username" />
-          <Field label="Contraseña" type="password" value={password} onChange={setPassword} autoComplete="new-password" />
-          <Field label="Repetir contraseña" type="password" value={passwordConfirm} onChange={setPasswordConfirm} autoComplete="new-password" />
-          <PrimaryButton loading={loading} label="Crear cuenta" loadingLabel="Creando..." />
-        </form>
-      )
-      : (
-        <form onSubmit={submitGuest} className="space-y-4">
-          <Field label="Nombre de invitado" value={guestName} onChange={setGuestName} autoComplete="nickname" placeholder="Opcional" />
-          <PrimaryButton loading={loading} label="Entrar como invitado" loadingLabel="Entrando..." />
-        </form>
-      );
+  const field = (key: keyof Fields) => ({
+    value: fields[key],
+    problem: problems[key],
+    onChange: (value: string) => setFields((current) => ({ ...current, [key]: value })),
+  });
 
   return (
-    <GameHero
-      eyebrow={heroEyebrow}
-      title={heroTitle}
-      stats={heroStats}
-    >
-      <div className="mx-auto w-full max-w-lg lg:mr-0">
-        <GamePanel title={mode === "login" ? "Iniciar sesión" : mode === "register" ? "Crear cuenta" : "Entrar como invitado"} eyebrow="Multijugador" className="nightly-frame-strong">
-          <div className="grid grid-cols-3 gap-1 rounded-night-sm border border-white/10 bg-[#0b0b0a] p-1" role="group" aria-label="Tipo de acceso">
-            {tabs.map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                aria-pressed={mode === tab.key}
-                disabled={loading}
-                onClick={() => {
-                  setMode(tab.key);
-                  setPassword("");
-                  setPasswordConfirm("");
-                  setError(null);
-                }}
-                className={cn(
-                  "nightly-segment min-h-10 rounded-night-sm px-1 py-2 font-mono text-[0.65rem] font-semibold uppercase sm:text-xs sm:tracking-[0.1em]",
-                  mode === tab.key ? "bg-night-accent text-night-accent-ink" : "text-night-muted hover:bg-white/[0.05] hover:text-night-text",
-                )}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          <p className="mt-5 text-sm leading-6 text-night-muted">
-            {mode === "register" ? "Crea tu cuenta para entrar en la clasificación." : mode === "guest" ? "Juega en una mesa pública sin afectar la clasificación." : "Entra para conservar tu historial y tu rating."}
-          </p>
-
-          {error && <div className="mt-4"><ErrorState body={error} /></div>}
-
-          <div className="mt-5">{form}</div>
-        </GamePanel>
+    <section className="entry">
+      <div className="min-w-0">
+        <h1 className="font-display text-4xl uppercase leading-none sm:text-5xl lg:text-6xl">Battleship</h1>
+        <p className="mt-3 min-h-12 max-w-xl leading-6 text-night-muted [overflow-wrap:anywhere]">{about}</p>
+        <div className="night-scene mt-6 hidden lg:block" aria-hidden="true" />
       </div>
-    </GameHero>
+
+      <div className="nightly-frame-strong min-w-0 rounded-night p-4 sm:p-5">
+        {notice && <p role="alert" className="mb-4 leading-6">{notice}</p>}
+        <div role="tablist" aria-label="Cómo entrar" className="entry-tabs" onKeyDown={moveTab}>
+          {TABS.map(({ key, label }) => (
+            <button
+              key={key}
+              id={`${id}-${key}`}
+              type="button"
+              role="tab"
+              aria-selected={key === tab}
+              aria-controls={`${id}-panel`}
+              tabIndex={key === tab ? 0 : -1}
+              disabled={pending}
+              onClick={() => choose(key)}
+              className="nightly-segment"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${tab}`}>
+          <form ref={form} onSubmit={submit} noValidate className="mt-5 grid gap-4">
+            {tab === "guest" ? (
+              <Field {...field("name")} label="Nombre" name="nickname" autoComplete="nickname" placeholder="Opcional" maxLength={32} />
+            ) : (
+              <>
+                <Field {...field("username")} label="Usuario" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={64} />
+                <Field
+                  {...field("password")}
+                  label="Contraseña"
+                  name="password"
+                  type="password"
+                  autoComplete={tab === "login" ? "current-password" : "new-password"}
+                />
+                {tab === "register" && (
+                  <Field {...field("repeat")} label="Repite la contraseña" name="password-repeat" type="password" autoComplete="new-password" />
+                )}
+              </>
+            )}
+
+            {problems.form && <p role="alert" className="text-sm leading-6 text-[#ffb3b8]">{problems.form}</p>}
+            <GameButton type="submit" size="lg" pending={pending} className="w-full">
+              {tab === "guest" ? play : TABS.find(({ key }) => key === tab)!.label}
+            </GameButton>
+            {tab === "guest" && practice && (
+              <Link href="/practica" className={cn(gameButtonClassName("secondary", "lg"), "w-full")}>Jugar contra la CPU</Link>
+            )}
+          </form>
+        </div>
+      </div>
+    </section>
   );
+}
+
+function check(tab: "login" | "register", { username, password, repeat }: Fields) {
+  const problems: Problems = {};
+  if (!username.trim()) problems.username = "Escribe tu usuario.";
+  if (!password) problems.password = tab === "login" ? "Escribe tu contraseña." : "Escribe una contraseña.";
+  else if (tab === "register" && repeat !== password) problems.repeat = "Las contraseñas no coinciden.";
+  return problems;
+}
+
+/** The server answers with a phrase; its status says which field it talks about. */
+function explain(tab: EntryTab, error: unknown): Problems {
+  const status = error instanceof ApiError ? error.status : 0;
+  const text = errorText(error);
+  if (tab === "login" && status === 401) return { password: text };
+  if (tab === "register" && status === 409) return { username: text };
+  if (tab === "register" && status === 400) return { password: text };
+  return { form: text };
 }
 
 function Field({
   label,
-  value,
+  problem,
   onChange,
-  type = "text",
-  autoComplete,
-  placeholder,
-}: {
+  ...input
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> & {
   label: string;
-  value: string;
+  problem?: string;
   onChange: (value: string) => void;
-  type?: string;
-  autoComplete?: string;
-  placeholder?: string;
 }) {
+  const id = useId();
   return (
-    <label className="block text-sm text-night-muted">
-      <span className="font-mono text-[0.65rem] uppercase tracking-[0.17em]">{label}</span>
+    <div>
+      <label htmlFor={id} className="text-sm font-medium">{label}</label>
       <input
-        type={type}
-        value={value}
+        {...input}
+        id={id}
         onChange={(event) => onChange(event.target.value)}
-        autoComplete={autoComplete}
-        placeholder={placeholder}
-        className="nightly-input mt-2"
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? `${id}-problem` : undefined}
+        className="nightly-input mt-1.5"
       />
-    </label>
-  );
-}
-
-function PrimaryButton({
-  loading,
-  label,
-  loadingLabel,
-}: {
-  loading: boolean;
-  label: string;
-  loadingLabel: string;
-}) {
-  return (
-    <NightlyButton type="submit" disabled={loading} className="w-full">
-      {loading ? loadingLabel : label}
-    </NightlyButton>
+      {problem && <p id={`${id}-problem`} className="mt-1.5 text-sm leading-5 text-[#ffb3b8]">{problem}</p>}
+    </div>
   );
 }

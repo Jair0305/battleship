@@ -1,0 +1,45 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useSessionUser } from "../hooks/useSessionUser";
+import { api, createGuest, errorText } from "../lib/api";
+import { EntryScreen, type EntryTab } from "./EntryScreen";
+import { Lobby } from "./Lobby";
+
+/** The entry until there is a session, and then the lobby. /login and /register are this page with another tab. */
+export function HomeScreen({ tab = "guest" }: { tab?: EntryTab }) {
+  const router = useRouter();
+  const session = useSessionUser();
+  /** A guest looking for a rival goes from here straight to the table, without seeing the lobby. */
+  const [searching, setSearching] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const inside = session !== null && !searching;
+  const isHome = tab === "guest";
+
+  useEffect(() => {
+    if (inside && !isHome) router.replace("/");
+  }, [inside, isHome, router]);
+
+  if (inside) {
+    return isHome
+      ? <Lobby session={session} problem={problem} />
+      : <p role="status" className="notice-page text-night-muted">Entrando.</p>;
+  }
+
+  const findRival = async (name: string) => {
+    setSearching(true);
+    try {
+      await createGuest(name);
+      const table = await api.quickMatch();
+      router.push(`/juego/${table.id}`);
+    } catch (error) {
+      // If the guest got in, the lobby takes over from here and tells the problem.
+      setProblem(errorText(error));
+      setSearching(false);
+      throw error;
+    }
+  };
+
+  return <EntryScreen tab={tab} play="Buscar rival" practice onPlay={findRival} />;
+}
