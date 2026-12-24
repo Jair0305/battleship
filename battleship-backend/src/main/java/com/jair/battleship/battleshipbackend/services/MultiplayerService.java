@@ -1356,8 +1356,10 @@ public class MultiplayerService {
         applyRatingOnce(partida, ganador, perdedor);
     }
 
+    /** Only matches between two different accounts count: not against a guest, nor between two tabs of one person. */
     private void applyRatingOnce(Partida partida, Jugador ganador, Jugador perdedor) {
-        if (partida.isRatingProcessed() || ganador.getUsuario() == null || perdedor.getUsuario() == null) {
+        if (partida.isRatingProcessed() || ganador.getUsuario() == null || perdedor.getUsuario() == null
+                || sameAccount(ganador.getUsuario(), perdedor.getUsuario())) {
             return;
         }
         Usuario winUser = usuarioRepository.findById(ganador.getUsuario().getId()).orElseThrow();
