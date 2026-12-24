@@ -253,7 +253,7 @@ export function matchResult(table: TableSnapshot, { watching, rival, own }: Tabl
     const shots = winner.fired ? ` con ${countShots(winner.fired)}` : "";
     return { title: "Final", detail: `Ganó ${winner.name}${shots}`, outcome: "neutral" };
   }
-  const shots = own.fired ? countShots(own.fired) : "Sin tiros";
+  const shots = countShots(own.fired);
   return {
     title: won ? "Ganaste" : "Perdiste",
     // Where both do not fit in a line, it breaks after the comma.

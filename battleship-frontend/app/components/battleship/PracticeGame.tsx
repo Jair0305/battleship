@@ -181,9 +181,10 @@ function PracticeBattle({
         history={showHistory && <BattlePanel id="historial" title="Historial"><ShotHistory shots={shots} /></BattlePanel>}
         tools={<BattleTool panel="historial" open={showHistory} onToggle={() => setShowHistory(!showHistory)}>Historial</BattleTool>}
         leave={winner && <Button variant="ghost" size="sm" onClick={onLevels}>Cambiar nivel</Button>}
+        // Two buttons and not one that changes, or giving up would leave the focus on the one that starts over.
         move={winner
-          ? <Button variant="primary" size="sm" onClick={onAgain}>Otra partida</Button>
-          : <Button variant="danger" size="sm" onClick={() => setAsking(true)}>Rendirse</Button>}
+          ? <Button key="again" variant="primary" size="sm" onClick={onAgain}>Otra partida</Button>
+          : <Button key="resign" variant="danger" size="sm" onClick={() => setAsking(true)}>Rendirse</Button>}
       />
 
       <ConfirmDialog

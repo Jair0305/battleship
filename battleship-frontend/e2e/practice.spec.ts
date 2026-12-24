@@ -75,4 +75,10 @@ test("the whole match can be played with the keyboard", async ({ join }) => {
   await page.keyboard.press("Enter");
   await expect(cell(sea, "B9")).toHaveAccessibleName(/^B9, (agua|impacto|hundido)/);
   await expect(line(page)).not.toContainText("Empiezas tú.");
+
+  // Giving up leads to the result and not to the next button: a second Enter must not start another match.
+  await page.getByRole("button", { name: "Rendirse" }).press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: "Rendirse" }).press("Enter");
+  await expect(marker(page)).toContainText("Perdiste");
+  await expect(marker(page)).toBeFocused();
 });

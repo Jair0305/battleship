@@ -46,6 +46,7 @@ export function shotResult(shot: Pick<SeenShot, "result" | "ship">) {
 }
 
 export function countShots(count: number) {
+  if (!count) return "Sin tiros";
   return `${count} ${count === 1 ? "tiro" : "tiros"}`;
 }
 

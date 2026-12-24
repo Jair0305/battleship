@@ -147,7 +147,10 @@ function Marker({ status }: { status: BattleStatus }) {
 
   // The button that gave up is gone, and the focus with it. It goes on from the result, unless it was somewhere else.
   useEffect(() => {
-    if (over && !wasOver.current && document.activeElement === document.body) news.current?.focus({ preventScroll: true });
+    const focused = document.activeElement;
+    // For a moment it stays in the dialog that has just closed.
+    const lost = !focused || focused === document.body || !focused.getClientRects().length;
+    if (over && !wasOver.current && lost) news.current?.focus({ preventScroll: true });
     wasOver.current = over;
   }, [over]);
 
