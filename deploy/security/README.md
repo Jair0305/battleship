@@ -1,5 +1,7 @@
 # Battleship: remediación de seguridad previa al corte
 
+> **Producción corre en phosrvr desde el 25 de octubre de 2026** (ver [Corte ejecutado](../migration/README.md#corte-ejecutado-cutover20261025-r1)). Lo de abajo es la bitácora de la remediación previa a ese corte.
+
 Evidencia del 25 de octubre de 2026 UTC. Producción sigue en nightly-int.
 El usuario autorizó las correcciones mínimas necesarias de runtime, dependencias
 y código; la paridad inicial se conserva como baseline, no como requisito para

@@ -1,5 +1,7 @@
 # Battleship: preparación de migración a phosrvr
 
+> **Producción corre en phosrvr desde el 25 de octubre de 2026** (ver [Corte ejecutado](#corte-ejecutado-cutover20261025-r1)). Lo de abajo es la bitácora de la preparación, con el estado de cada momento. Para publicar una versión nueva, sigue el [README del proyecto](../../README.md#publicar).
+
 Fecha de evidencia: 2026-10-25 UTC.
 **Estado: candidato final preparado y probado; producción todavía está en nightly-int.
 El usuario autorizó el corte condicionado a cerrar los gates restantes; todavía
