@@ -665,7 +665,7 @@ input:-webkit-autofill:active {
   }
 
   @media (hover: hover) {
-    .nightly-cell[data-interactive="true"]:hover:not(.nightly-cell-fits, .nightly-cell-clash) {
+    .nightly-cell[data-interactive="true"]:hover:not(.nightly-cell-fits, .nightly-cell-clash, .nightly-cell-ship) {
       border-color: rgba(185, 249, 90, 0.7);
       background-color: rgba(185, 249, 90, 0.12);
       box-shadow: inset 0 0 0 1px rgba(185, 249, 90, 0.22);
