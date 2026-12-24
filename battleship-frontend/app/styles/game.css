@@ -326,7 +326,7 @@
     --axis: 18px;
     --axis-top: 16px;
     --axis-top-own: 14px;
-    --clock: 136px;
+    --clock: 144px; /* the result in one line: "47 tiros, +18 de rating" */
     --marker: 66px;
     --bar: 6px;
     --rest: 172px; /* header, marker and both axes */

@@ -195,6 +195,8 @@ test("somebody watching sees both seas with their names", () => {
   assert.equal(matchStage(snapshot, match), "Turno de alba");
   assert.equal(line(snapshot), "alba dio en C7.");
   assert.equal(isMyTurn(snapshot), false);
+  const placing = watched([], { estado: "PLACING_SHIPS" });
+  assert.deepEqual([matchStage(placing, readMatch(placing)), line(placing)], ["Colocan sus flotas", "Empieza alba."]);
 });
 
 test("the line tells the last shot and what follows", () => {

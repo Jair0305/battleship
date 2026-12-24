@@ -205,7 +205,7 @@ export function matchLine(
     ? "Empiezas tú."
     : `Empieza ${table.turnoActualJugadorId === own.id ? own.name : rival.name}.`;
   if (table.estado !== "IN_PROGRESS") {
-    if (watching) return { news: `${rival.name} y ${own.name} colocan sus flotas.` };
+    if (watching) return { news: starts };
     return { news: completed ? "Se acabó el tiempo. Lo que faltaba de tu flota quedó al azar." : "Tu flota está lista.", next: starts };
   }
   const last = match.shots[match.shots.length - 1];
