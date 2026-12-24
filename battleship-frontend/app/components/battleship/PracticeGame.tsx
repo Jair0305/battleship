@@ -85,7 +85,7 @@ function PracticeLevels({ onChoose }: { onChoose: (level: PracticeLevel) => void
   return (
     <Page>
       <h1 className="text-title-lg">Práctica contra la CPU</h1>
-      <p className="mt-3 max-w-xl text-pretty text-subtle">Hunde sus diez barcos antes de que hunda los tuyos. No cuenta para tu rating.</p>
+      <p className="mt-3 max-w-xl text-pretty text-subtle">Elige cómo tira la CPU. No cuenta para tu rating.</p>
       <ul className="mt-8 grid max-w-3xl gap-3">
         {LEVELS.map(({ key, name, about, crop }) => {
           const { won, lost } = record[key];
@@ -93,7 +93,7 @@ function PracticeLevels({ onChoose }: { onChoose: (level: PracticeLevel) => void
             <li key={key} className="level">
               <button
                 type="button"
-                className="relative w-full overflow-hidden rounded-card bg-surface p-card text-left transition-colors duration-fast can-hover:bg-raised pressed:bg-line"
+                className="relative w-full overflow-hidden rounded-card border-control border-control-line bg-surface p-card text-left transition-colors duration-fast can-hover:bg-raised pressed:bg-line"
                 onClick={() => onChoose(key)}
               >
                 <span className="flex flex-wrap items-baseline gap-x-3">
