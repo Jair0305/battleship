@@ -170,7 +170,6 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
         />
       )}
 
-
       <ConfirmDialog
         open={asking && playing && privateView !== null}
         title="Rendirse"
