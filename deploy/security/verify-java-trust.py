@@ -32,8 +32,10 @@ def main():
     with tempfile.TemporaryDirectory(prefix="battleship-java-trust-") as temporary:
         root = Path(temporary)
         root.chmod(0o755)
-        (root / "chains").mkdir(mode=0o755)
-        (root / "roots").mkdir(mode=0o755)
+        for folder in (root / "chains", root / "roots"):
+            folder.mkdir()
+            # Explicit: a private umask, as in the manual release, would trim the mode given to mkdir.
+            folder.chmod(0o755)
         for index, certificate in enumerate(json.loads(roots_data)):
             path = root / "roots" / (str(index) + ".pem")
             path.write_text(certificate["pem"])
