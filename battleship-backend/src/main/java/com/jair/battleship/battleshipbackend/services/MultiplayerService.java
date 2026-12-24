@@ -24,6 +24,7 @@ import java.util.*;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -32,6 +33,7 @@ import java.util.stream.Stream;
 public class MultiplayerService {
 
     public static final int BOARD_SIZE = 10;
+    private static final Pattern CELL = Pattern.compile("[A-J]([1-9]|10)");
     private static final int RATING_FLOOR = 100;
     private static final int PROVISIONAL_GAMES = 10;
     private static final int K_PROVISIONAL = 40;
@@ -1624,24 +1626,12 @@ public class MultiplayerService {
         return value;
     }
 
+    /** Boards are looked up by this text, so "A01" or "A+1" would be cells that nobody can hit. */
     private Cell parseCell(String value) {
-        if (value == null || value.length() < 2 || value.length() > 3) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Coordenada invalida");
+        if (!CELL.matcher(value).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Esa casilla no existe.");
         }
-        char rowChar = value.charAt(0);
-        if (rowChar < 'A' || rowChar >= 'A' + BOARD_SIZE) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Fila fuera del tablero");
-        }
-        int col;
-        try {
-            col = Integer.parseInt(value.substring(1));
-        } catch (NumberFormatException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Columna invalida");
-        }
-        if (col < 1 || col > BOARD_SIZE) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Columna fuera del tablero");
-        }
-        return new Cell(rowChar - 'A', col - 1);
+        return new Cell(value.charAt(0) - 'A', Integer.parseInt(value.substring(1)) - 1);
     }
 
     private String normalizeShipKey(String key) {
