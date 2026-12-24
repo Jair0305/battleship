@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import io
 import json
+import os
 from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
@@ -56,7 +57,9 @@ def main():
         shutil.copyfile(fingerprints, root / "fingerprints.txt")
         (root / "fingerprints.txt").chmod(0o644)
         if args.compiler_image:
+            # As this user: a class file owned by root could not be made readable below.
             subprocess.run(["docker", "run", "--rm", "--network", "none", "--memory", "256m", "--cpus", "0.5",
+                            "--user", str(os.getuid()) + ":" + str(os.getgid()),
                             "--mount", "type=bind,source=" + str(root) + ",target=/verification",
                             "--mount", "type=bind,source=" + str(directory / "CheckJavaTrust.java") + ",target=/CheckJavaTrust.java,readonly",
                             "--entrypoint", "/opt/java/jdk/bin/javac", args.compiler_image,
