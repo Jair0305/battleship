@@ -35,7 +35,7 @@ export function Lobby({ session, problem: before }: { session: SessionUser; prob
   const createTable = () => open("table", async () => {
     const { salas } = lobby ?? await api.lobby();
     const room = salas.find((sala) => sala.disponible);
-    if (!room) throw new ApiError("No hay salas disponibles.", 409);
+    if (!room) throw new ApiError("No hay lugar para otra mesa. Busca rival o entra a una de la lista.", 409);
     return api.createTable(room.id);
   });
 

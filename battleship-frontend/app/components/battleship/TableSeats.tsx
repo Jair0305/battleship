@@ -63,8 +63,8 @@ function looking({ table, busy, run }: TableGame): Stage {
   const names = seatedNames(table);
   const seat = freeSeat(table);
   return {
-    title: names.join(" contra ") || "Mesa libre",
-    text: !seat ? "Están por empezar. Aquí verás la partida." : names.length ? "Espera rival." : "Nadie juega aquí todavía.",
+    title: !seat ? names.join(" contra ") : names.length ? "Hay un lugar libre" : "Mesa libre",
+    text: !seat ? "Están por empezar. Aquí verás la partida." : names.length ? `${names[0]} espera rival.` : "Nadie juega aquí todavía.",
     action: seat && (
       <Button variant="primary" size="lg" pending={busy.includes("sit")} onClick={() => run("sit", () => api.sit(table.id, seat))}>Sentarse</Button>
     ),
