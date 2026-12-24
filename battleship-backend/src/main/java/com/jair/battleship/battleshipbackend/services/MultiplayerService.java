@@ -182,9 +182,9 @@ public class MultiplayerService {
 
     @Transactional
     public SessionUser createGuest(String requestedName) {
-        String name = sanitizeName(requestedName);
-        if (name == null || name.isBlank()) {
-            name = "Guest " + (1000 + new Random().nextInt(9000));
+        String name = DisplayNames.clean(requestedName);
+        if (name.isEmpty()) {
+            name = "Invitado " + (1000 + new Random().nextInt(9000));
         }
         SesionJugador session = new SesionJugador();
         session.setToken(UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().substring(0, 8));
@@ -260,8 +260,8 @@ public class MultiplayerService {
         return seating(() -> {
             SesionJugador session = requireSession(token);
             Sala sala = salaRepository.findById(salaId).orElseThrow(() -> notFound("Sala no encontrada"));
-            String name = sanitizeName(requestedName);
-            Mesa mesa = emptyTable(List.of(sala), sala, session, name == null || name.isBlank() ? null : name);
+            String name = DisplayNames.clean(requestedName);
+            Mesa mesa = emptyTable(List.of(sala), sala, session, name.isEmpty() ? null : name);
             mesa.getSpectatorSessionIds().add(session.getId());
             broadcastRoomAndTable(mesa);
             return tableSnapshot(mesa, session);
@@ -1617,13 +1617,6 @@ public class MultiplayerService {
         return normalized;
     }
 
-    private String sanitizeName(String name) {
-        if (name == null) {
-            return null;
-        }
-        String cleaned = name.replaceAll("[^A-Za-z0-9 _.-]", "").trim();
-        return cleaned.length() > 32 ? cleaned.substring(0, 32) : cleaned;
-    }
 
 
     private ResponseStatusException notFound(String message) {
