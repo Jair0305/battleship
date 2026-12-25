@@ -360,7 +360,8 @@ public class MultiplayerService {
 
     /**
      * Seats the caller wherever a match can start soonest: the seat they already have, opposite somebody who waits,
-     * or an empty table. The seat of a finished match does not count: whoever asks from there wants another rival.
+     * or an empty table. The seat of a finished match does not count: whoever asks from there wants another rival,
+     * and only gets the last one back if nobody else waits.
      * Seating goes one at a time, so two people who ask at once end up facing each other.
      */
     public TableSnapshot quickMatch(String token) {
@@ -387,14 +388,27 @@ public class MultiplayerService {
     }
 
     private Optional<Mesa> waitingTable(SesionJugador session) {
+        Set<String> lastMatch = tokensOfLastMatch(session);
+        Mesa withLastRival = null;
         for (Long mesaId : mesaRepository.findIdsWaitingForRival(ACTIVE_STATES, FINISHED_STATES, presentSince())) {
             Mesa mesa = lockMesa(mesaId);
             List<Jugador> waiting = seatedPlayers(mesa);
-            if (waiting.size() == 1 && !sameAccount(waiting.get(0).getUsuario(), session.getUsuario())) {
+            if (waiting.size() != 1 || sameAccount(waiting.get(0).getUsuario(), session.getUsuario())) {
+                continue;
+            }
+            if (!lastMatch.contains(waiting.get(0).getSessionToken())) {
                 return Optional.of(mesa);
             }
+            withLastRival = mesa;
         }
-        return Optional.empty();
+        return Optional.ofNullable(withLastRival);
+    }
+
+    private Set<String> tokensOfLastMatch(SesionJugador session) {
+        return participacionRepository.findFirstByJugadorSessionTokenOrderByIdDesc(session.getToken()).stream()
+                .flatMap(last -> participacionRepository.findByPartidaId(last.getPartida().getId()).stream())
+                .map(played -> played.getJugador().getSessionToken())
+                .collect(Collectors.toSet());
     }
 
     private boolean sameAccount(Usuario one, Usuario other) {

@@ -81,6 +81,21 @@ class QuickMatchTests extends GameTestSupport {
     }
 
     @Test
+    void theLastRivalOnlyReturnsWhenNobodyElseWaits() {
+        Table table = play(guest("Ana"), guest("Beto"));
+        service.resign(table.mesaId(), table.bravo().token());
+        Long oldest = service.quickMatch(table.alpha().token()).id();
+        SessionUser caro = guest("Caro");
+        Long other = service.createTable(sala.getId(), caro.token(), "Mesa de Caro").id();
+        service.sit(other, "A", caro.token());
+        assertThat(oldest).isLessThan(other);
+
+        assertThat(service.quickMatch(table.bravo().token()).id()).isEqualTo(other);
+        // Somebody who did not play against her still goes to the oldest table.
+        assertThat(service.quickMatch(guest("Dani").token()).id()).isEqualTo(oldest);
+    }
+
+    @Test
     void thePersonAtTheOldestTableGoesFirst() {
         SessionUser ana = guest("Ana");
         SessionUser beto = guest("Beto");

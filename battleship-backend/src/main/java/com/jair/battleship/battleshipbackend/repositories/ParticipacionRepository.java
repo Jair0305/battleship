@@ -14,5 +14,9 @@ public interface ParticipacionRepository extends JpaRepository<Participacion, Lo
     List<Participacion> findByPartidaIdOrderByOrdenAsc(Long partidaId);
 
     Optional<Participacion> findByPartidaIdAndJugadorId(Long partidaId, Long jugadorId);
+
+    /** The last match this session played. */
+    Optional<Participacion> findFirstByJugadorSessionTokenOrderByIdDesc(String sessionToken);
+
     long countByPartidaId(Long partidaId);
 }
