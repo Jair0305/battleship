@@ -619,8 +619,9 @@ Son los mismos pasos del job `build-and-push`; solo cambia dónde corren.
    `build-phosrvr.sh`, `consistent-backup.py` y `database-fingerprint.sql`.
 3. `bash /opt/battleship/incoming/$revision/build-phosrvr.sh $revision`. Construye
    con el builder limitado `battleship-migration`, corre las pruebas del backend,
-   Trivy, la revisión de Next.js y la de certificados de Java. No toca contenedores
-   en marcha. Si todo pasa, escribe `verified-images.txt` con el ID de cada imagen.
+   enciende la página sin red, y pasa Trivy, la revisión de Next.js y la de
+   certificados de Java. No toca contenedores en marcha. Si todo pasa, escribe
+   `verified-images.txt` con el ID de cada imagen.
 4. `bash /opt/battleship/incoming/$revision/deploy-phosrvr.sh $revision ACTOR local`.
    Es el despliegue de siempre (cero partidas activas, respaldo consistente, huellas
    y verificación). `local` solo omite el registro: rechaza cualquier imagen cuyo ID

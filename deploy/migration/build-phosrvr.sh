@@ -20,8 +20,9 @@ test -f "$candidate/source.tar.gz"
 test "$(df --output=avail -k /var/lib/docker | tail -1)" -gt 12582912
 rm -f -- "$candidate/verified-images.txt"
 if ! test -d "$source"; then
-  mkdir "$source"
-  tar -xzf "$candidate/source.tar.gz" -C "$source"
+  # The images keep these permissions and their applications do not run as root:
+  # with 077 the site could not open its own configuration.
+  (umask 022; mkdir "$source"; tar -xzf "$candidate/source.tar.gz" -C "$source")
 fi
 # The dedicated builder is capped at 4 GiB and 1.5 CPU; never fall back to another.
 docker buildx inspect "$builder" | grep -q 'memory="4g"'
@@ -44,6 +45,7 @@ docker run --rm --entrypoint java "$(image backend)" -version
 docker run --rm --entrypoint sh "$(image backend)" -ec 'test "$(id -u)" = 10001; test -f /etc/alpine-release; test -z "$(find /lib /usr/lib /opt/java/openjdk -iname "*expat*" -o -iname "*fontconfig*" -o -name "libiberty*")"'
 docker run --rm --entrypoint sh "$(image postgres)" -ec 'postgres --version; gosu nobody id; gosu postgres id'
 docker run --rm --entrypoint nginx "$(image nginx)" -v
+bash "$source/deploy/security/verify-site-starts.sh" "$(image frontend)"
 nice -n 10 bash "$source/deploy/security/scan-images.sh" "$source/security-scan" \
   "$(image backend)" "$(image frontend)" "$(image postgres)" "$(image nginx)"
 python3 "$source/deploy/security/verify-next-vendor.py" "$(image frontend)" "$source/battleship-frontend/package-lock.json"
