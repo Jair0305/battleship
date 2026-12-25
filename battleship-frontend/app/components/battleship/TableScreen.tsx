@@ -55,6 +55,13 @@ function NoTable() {
   );
 }
 
+const RETRY_MS = 3_000;
+
+/** Nobody answered: there is no connection, or the proxy has no server behind it because it is starting again. */
+function isUnanswered(error: unknown) {
+  return error instanceof ApiError && (error.status === 0 || error.status > 500);
+}
+
 function TableArrival({ mesaId, session }: { mesaId: number; session: SessionUser }) {
   const [arrival, setArrival] = useState<Arrival | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
@@ -68,9 +75,23 @@ function TableArrival({ mesaId, session }: { mesaId: number; session: SessionUse
     arrive(mesaId).then(setArrival, setFailure);
   }, [mesaId, attempt]);
 
+  // Their match may be running, so nobody has to ask for the table. Each failed attempt brings its own error.
+  useEffect(() => {
+    if (!isUnanswered(failure)) return;
+    const timer = setTimeout(() => setAttempt((last) => last + 1), RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [failure]);
+
   if (arrival) return <TableRoom arrival={arrival} session={session} />;
   if (!failure) return <Page><Loading label="Entrando a la mesa" /></Page>;
   if (failure instanceof ApiError && failure.status === 404) return <NoTable />;
+  if (isUnanswered(failure)) {
+    return (
+      <MessagePage title="Sin conexión con el servidor" text="En cuanto responda, la mesa vuelve sola.">
+        <ButtonLink href="/">Ir al inicio</ButtonLink>
+      </MessagePage>
+    );
+  }
   return (
     <MessagePage title="No pudiste entrar a la mesa" text={errorText(failure)}>
       <Button variant="primary" onClick={() => { setFailure(null); setAttempt(attempt + 1); }}>Intentar de nuevo</Button>

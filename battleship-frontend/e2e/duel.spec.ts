@@ -158,6 +158,20 @@ test("leaving asks first also when the server cannot say whether a match is runn
   await expect(alba.getByRole("button", { name: "Buscar rival" })).toBeVisible();
 });
 
+test("a table comes back by itself when the server was starting again", async ({ join }) => {
+  const alba = await join();
+  await alba.goto("/");
+  await enterAsGuest(alba, "alba");
+  const waiting = alba.getByRole("heading", { name: "Esperando rival" });
+  await expect(waiting).toBeVisible();
+  // What the proxy says while there is no server behind it.
+  await alba.route("**/api/**", (route) => route.fulfill({ status: 502, contentType: "text/html", body: "Bad Gateway" }));
+  await alba.reload();
+  await expect(alba.getByRole("heading", { name: "Sin conexión con el servidor" })).toBeVisible();
+  await alba.unroute("**/api/**");
+  await expect(waiting).toBeVisible();
+});
+
 test("a rival who sits down before the server hears what the page wants shows up anyway", async ({ join }) => {
   const alba = await join();
   const { promise: asked, resolve: ask } = Promise.withResolvers<void>();
