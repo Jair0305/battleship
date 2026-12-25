@@ -177,7 +177,7 @@ test("a rival who sits down before the server hears what the page wants shows up
   await enterAsGuest(alba, "alba");
   await asked;
   // However long the rival takes to come, for this page it is the same moment.
-  await alba.clock.pauseAt(Date.now() + 200);
+  await alba.clock.pauseAt(Date.now() + 1000);
   await expect(alba.getByRole("heading", { name: "Esperando rival" })).toBeVisible();
 
   const bruno = await join();

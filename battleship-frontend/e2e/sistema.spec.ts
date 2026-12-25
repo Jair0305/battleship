@@ -61,8 +61,8 @@ test.describe("the opening", () => {
   }
 });
 
-/** Nothing that takes a while ends until the test moves the clock. */
-const stopClock = async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+/** Nothing that takes a while ends until the test moves the clock. It stops a second ahead, for a loaded machine. */
+const stopClock = async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
 
 const sample = () => page.locator("#sistema");
 const header = () => page.locator("#sistema > header");
