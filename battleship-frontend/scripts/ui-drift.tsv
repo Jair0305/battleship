@@ -1,5 +1,5 @@
 file	status	sha256	note
-app/styles/nightly.css	shared	06ca5fe8d87e8123a3c26cbf4b037bdc784cbef89c830848307bd913efdae0c9	La entrada lleva el logo quieto y la animación pasa a la apertura
+app/styles/nightly.css	shared	c93708abe9e0be0d735303ca1380e116aca555054ebbe954a16eb54aa74aeeeb	El título de la entrada queda a plomo con el logo
 tailwind.nightly.ts	shared	1e20048fbd1e061f2bc6ab2d504b73fcf9c087260e9c70904896374a1655aafb	Se agregan el margen hang y el ancho entry-logo
 app/components/ui/AccessPanel.tsx	shared	0adb42caa6f695a22e0bba9f94496fd731813e158719b2278290840b3a38e2ff	
 app/components/ui/Brand.tsx	shared	f9280e8b29f911aeebe38c8193ab9544e8eb3ba717063082c75ef0b84e2c48ea	
@@ -19,13 +19,13 @@ app/components/ui/Opening.tsx	shared	0b924a1ca009ae6b2895ebfafaafc092aacd34d0b26
 app/components/ui/Section.tsx	shared	7139b36994036027eac707525878a454d86d5418b6bb97c4548564cf66432cd7	Un título y lo suyo
 app/components/ui/Segmented.tsx	shared	3df8a5be491022d078137c497fb4df8caadf7fa74ce1d45dd810ff44daae3e49	Se une a Field y admite disabled, en todo el grupo o en una opción
 app/components/ui/SiteFooter.tsx	shared	0cc84caa321d35935bdea484dcc9990de6e40db389db1aae6e74484f9169f324	
-app/components/ui/SiteHeader.tsx	shared	2ce40b707b3f420e11c8ee7a8cb3d5d6dc1985654abf0646ef251e7602763df9	Salir y Menú terminan justo en la orilla
+app/components/ui/SiteHeader.tsx	shared	db40ef7603e1f3bd4fada28288b37a81ce9d074ab8222d7b38a077895bc14e53	Sin cuenta, las secciones llegan al borde; sin nada que abrir, no hay menú
 app/components/ui/Table.tsx	shared	016ef40ddf2ad98fae6d6db69809faac6fde0b8ba056d73b72440e628888f4bd	Cifras que se comparan por columna
 app/components/ui/TextLink.tsx	shared	0d661eefd667e453b44f71892ed0b322b4c88048fdf2f4a6cfd356ad99a84962	Enlace subrayado
 app/components/ui/Toast.tsx	shared	81233ad2305b8cc49da4bcafc75fd9d591910cfaff215c32bdab2c2e4521e78d	
 app/sistema/page.tsx	shared	327ebc70d16c73a626512dd88357fd8d82190610a769669ee140040c3a71069c	Página de muestra, solo en desarrollo
 app/sistema/Sample.tsx	shared	63626568bc8a5d945d4298bc2005c8fab9dd381003200acf66af12c62b2261b1	Ya no trae estilos propios: el juego carga los del sistema
-e2e/sistema.spec.ts	shared	105d45140fdc53e7d3872455b2442986b418b858d9a61e1cad6da9a6f7825c39	Da un segundo de margen al parar el reloj
+e2e/sistema.spec.ts	shared	f8e4bd5d762f3bc53d4efdc052a2b12b26670aa700f73b1a8a018a874c74c2af	El logo quieto de la apertura se busca desde antes de que la página termine de abrir
 docs/design-system.md	shared	66bf80c6302fd66aa1a1704732cf9ef46d1dffc378030db0b5de2fa424f24aee	La apertura, dónde están las excepciones y cómo se alinea un botón sin caja
 scripts/check-system.config.json	shared	20a901ac8c4bc6d6d6bdce8fd5236816f07c95b24b4f4513560e67acb277a5e0	
 scripts/check-system.mjs	shared	14074c29820491376e39bc062c48fdff7fff00c2102e82d22af194d90e72fe6c	Copia de la skill build-design-system
