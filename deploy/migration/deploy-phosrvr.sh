@@ -15,27 +15,41 @@ PY
 test -f .env
 revision=${1:?Git revision required}
 actor=${2:?Registry actor required}
+# registry: images published by CI. local: images built, scanned and recorded on
+# this host by build-phosrvr.sh for a manual release.
+image_source=${3:-registry}
 [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
 [[ "$actor" =~ ^[A-Za-z0-9_-]+$ ]]
+[[ "$image_source" == registry || "$image_source" == local ]]
 candidate="/opt/battleship/incoming/$revision"
 test -f "$candidate/docker-compose.phosrvr.yml"
 exec 9>deploy.lock
 flock -n 9 || { echo 'Another Battleship deployment is running'; exit 1; }
 grep -qx 'BATTLESHIP_POSTGRES_VOLUME=battleship_postgres_data' .env
 
-# The token arrives only on stdin and is removed after the pull.
-DOCKER_CONFIG=$(mktemp -d /opt/battleship/.docker-ci.XXXXXX)
-export DOCKER_CONFIG
-trap 'rm -f -- "$DOCKER_CONFIG/config.json"; rmdir -- "$DOCKER_CONFIG"' EXIT
-docker login ghcr.io -u "$actor" --password-stdin
 backend="ghcr.io/jair0305/battleship-backend:${revision}-arm64"
 frontend="ghcr.io/jair0305/battleship-frontend:${revision}-arm64"
 database="ghcr.io/jair0305/battleship-postgres:${revision}-arm64"
 proxy="ghcr.io/jair0305/battleship-nginx:${revision}-arm64"
-docker pull "$backend"
-docker pull "$frontend"
-docker pull "$database"
-docker pull "$proxy"
+if [ "$image_source" = registry ]; then
+  # The token arrives only on stdin and is removed after the pull.
+  DOCKER_CONFIG=$(mktemp -d /opt/battleship/.docker-ci.XXXXXX)
+  export DOCKER_CONFIG
+  trap 'rm -f -- "$DOCKER_CONFIG/config.json"; rmdir -- "$DOCKER_CONFIG"' EXIT
+  docker login ghcr.io -u "$actor" --password-stdin
+  docker pull "$backend"
+  docker pull "$frontend"
+  docker pull "$database"
+  docker pull "$proxy"
+else
+  # Only the exact images that passed the scans may be activated.
+  for image in "$backend" "$frontend" "$database" "$proxy"; do
+    grep -Fqx "$image $(docker image inspect "$image" --format '{{.Id}}')" "$candidate/verified-images.txt" || {
+      echo "Image was not verified on this host: $image"
+      exit 1
+    }
+  done
+fi
 for image in "$backend" "$frontend" "$database" "$proxy"; do
   test "$(docker image inspect "$image" --format '{{.Architecture}}')" = arm64
 done

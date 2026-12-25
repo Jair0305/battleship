@@ -1,0 +1,64 @@
+{
+  "include": ["app", "tailwind.config.ts", "tailwind.nightly.ts"],
+  "tokenSources": ["app/styles/nightly.css", "app/styles/game.css"],
+  "uiDir": "app/components/ui",
+  "buttonFile": "app/components/ui/Button.tsx",
+  "nativeControls": { "button": "Button", "input": "TextInput", "input:radio": "Segmented", "select": "Select", "dialog": "Dialog" },
+  "overlayComponents": ["Dialog"],
+  "driftList": "scripts/ui-drift.tsv",
+  "allowlist": "scripts/check-allowlist.json",
+  "banDocs": ["docs/design-system.md"],
+  "bans": [
+    {
+      "id": "rule/ban-uppercase",
+      "pattern": "(?<![\\w-])(?:uppercase|small-caps|all-small-caps)(?![\\w-])|(?<![\\w.-])capitalize(?=[\\s\"'`])(?!\\s*[=:(])|(?:text-transform|textTransform)\\s*:\\s*[\"']?(?:uppercase|capitalize)",
+      "why": "Mayúscula solo al inicio y en nombres propios, nunca por CSS"
+    },
+    {
+      "id": "rule/ban-monospace",
+      "pattern": "font-mono|monospace|Geist[ _-]?Mono|<(?:code|kbd|samp|pre)[\\s>]",
+      "flags": "iu",
+      "why": "Todo el texto va en Geist. Para que las cifras no bailen, tabular-nums"
+    },
+    {
+      "id": "rule/ban-middle-dot",
+      "pattern": "[\\u00b7\\u2022\\u2027\\u2219\\u22c5\\u30fb]|&(?:middot|bull|centerdot|sdot);|&#(?:183|8226|x0*b7|x2022);|\\\\u(?:00b7|2022|2027|2219|22c5)",
+      "flags": "iu",
+      "why": "Separa con coma, con espacio o en otro renglón, no con punto medio"
+    },
+    {
+      "id": "rule/ban-em-dash",
+      "pattern": "[\\u2014\\u2015]|\\s\\u2013\\s|&mdash;|&#(?:8212|x2014);|\\\\u201[45]",
+      "flags": "iu",
+      "why": "Usa punto, coma o dos puntos en vez de raya larga"
+    },
+    {
+      "id": "rule/ban-exclamation",
+      "pattern": "\\u00a1|&(?:iexcl|excl);|[\\p{L}\\p{N})}]!+(?=[\"'`<]|\\s+[\\p{Lu}\\u00bf])|^\\s*[\\p{L}\\u00bf][\\p{L}\\p{N}\\s,:\\u00bf?]*!+\\s*$",
+      "why": "Los textos no llevan signos de exclamación"
+    },
+    {
+      "id": "rule/ban-emoji",
+      "pattern": "(?![\\u00a9\\u00ae\\u2122])\\p{Extended_Pictographic}|\\p{Regional_Indicator}|\\ufe0f|\\u20e3|&#(?:x1f[0-9a-f]{3}|12[789]\\d{3});|\\\\u\\{1f[0-9a-f]{3}\\}",
+      "flags": "iu",
+      "why": "Sin emojis: lo dice el texto"
+    },
+    {
+      "id": "rule/ban-gradient",
+      "pattern": "(?:linear|radial|conic)-gradient|(?<![\\w-])bg-(?:gradient|linear|radial|conic)(?!\\w)|(?:linear|radial|conic)Gradient",
+      "flags": "iu",
+      "why": "Fondos planos, sin degradados"
+    },
+    {
+      "id": "rule/ban-shadow",
+      "pattern": "(?:box-shadow|text-shadow|boxShadow|textShadow)\\s*:(?!\\s*[\"']?none)|drop-shadow(?!-none)|(?<![\\w-])(?:inset-)?shadow(?:-(?!none)[\\w\\[(]|(?=[\\s\"'`])(?!\\s*[=:(]))",
+      "why": "La altura se marca con color de superficie, sin sombras"
+    },
+    {
+      "id": "rule/ban-brand-yellow",
+      "pattern": "#ffe08a|255[,\\s]+224[,\\s]+138|(?<![\\w-])[a-z-]+-(?:amber|yellow)-\\d|--[\\w-]*(?:amber|yellow|gold|luz)(?![a-z])",
+      "flags": "iu",
+      "why": "El amarillo solo existe en el ojo del logo"
+    }
+  ]
+}

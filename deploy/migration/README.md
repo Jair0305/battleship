@@ -1,5 +1,7 @@
 # Battleship: preparación de migración a phosrvr
 
+> **Producción corre en phosrvr desde el 25 de octubre de 2026** (ver [Corte ejecutado](#corte-ejecutado-cutover20261025-r1)). Lo de abajo es la bitácora de la preparación, con el estado de cada momento. Para publicar una versión nueva, sigue el [README del proyecto](../../README.md#publicar).
+
 Fecha de evidencia: 2026-10-25 UTC.
 **Estado: candidato final preparado y probado; producción todavía está en nightly-int.
 El usuario autorizó el corte condicionado a cerrar los gates restantes; todavía
@@ -597,6 +599,33 @@ Evidencia: [evidence/post-deploy-167d0da.json](evidence/post-deploy-167d0da.json
 - Sigue sin haber retención automática de backups. Las cuentas `migration_*` y
   `zz_probe_*` de las pruebas permanecen en la base real.
 
+### Liberación manual (sin CI)
+
+Para publicar una revisión de `main` sin pasar por GitHub Actions: el commit se
+sube con `[skip ci]` y las cuatro imágenes se construyen y verifican en phosrvr.
+Son los mismos pasos del job `build-and-push`; solo cambia dónde corren.
+
+1. En la máquina de trabajo, con el árbol limpio y las pruebas pasando:
+
+   ```bash
+   revision=$(git rev-parse HEAD)
+   # core.autocrlf=false: en Windows, git archive convertiría los scripts a CRLF.
+   git -c core.autocrlf=false archive --format=tar.gz -o source.tar.gz "$revision"
+   ```
+
+2. Copiar a `/opt/battleship/incoming/$revision/` (mismos archivos que sube CI,
+   más el código y el script de construcción): `source.tar.gz`,
+   `docker-compose.phosrvr.yml`, `nginx.conf`, `deploy-phosrvr.sh`,
+   `build-phosrvr.sh`, `consistent-backup.py` y `database-fingerprint.sql`.
+3. `bash /opt/battleship/incoming/$revision/build-phosrvr.sh $revision`. Construye
+   con el builder limitado `battleship-migration`, corre las pruebas del backend,
+   enciende la página sin red, y pasa Trivy, la revisión de Next.js y la de
+   certificados de Java. No toca contenedores en marcha. Si todo pasa, escribe
+   `verified-images.txt` con el ID de cada imagen.
+4. `bash /opt/battleship/incoming/$revision/deploy-phosrvr.sh $revision ACTOR local`.
+   Es el despliegue de siempre (cero partidas activas, respaldo consistente, huellas
+   y verificación). `local` solo omite el registro: rechaza cualquier imagen cuyo ID
+   no esté en `verified-images.txt`.
 ## Pendientes de cierre
 
 - Restablecer acceso técnico a Cloudflare, confirmar cuenta/zona y obtener el GO

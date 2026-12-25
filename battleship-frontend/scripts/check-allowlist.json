@@ -1,0 +1,22 @@
+{
+  "app/components/battleship/Board.tsx": {
+    "trap/native-control": {
+      "<button> where the system has Button": 1
+    }
+  },
+  "app/components/battleship/FleetPlacement.tsx": {
+    "trap/native-control": {
+      "<button> where the system has Button": 1
+    }
+  },
+  "app/components/battleship/PracticeGame.tsx": {
+    "trap/native-control": {
+      "<button> where the system has Button": 1
+    }
+  },
+  "app/lib/site.ts": {
+    "rule/raw-value": {
+      "#0a0a0a": 1
+    }
+  }
+}

@@ -1,3 +1,5 @@
+> **Retirado el 24 de diciembre de 2026.** Describe el aspecto anterior a la marca NightlyGames. La guía vigente es [design-system.md](design-system.md).
+
 # Visual Upgrade Handoff / 2026-10-01
 
 ## Status

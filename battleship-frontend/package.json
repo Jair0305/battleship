@@ -6,17 +6,20 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --import ./tests/resolve-ts.mjs --test \"tests/*.test.ts\"",
+    "test:e2e": "playwright test",
+    "check:system": "node scripts/check-system.mjs --root ."
   },
   "dependencies": {
     "@stomp/stompjs": "^7.3.0",
-    "axios": "^1.20.0",
     "next": "16.4.6",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "sockjs-client": "^1.6.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.62.1",
     "@types/node": "^20",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.5",
@@ -31,6 +34,6 @@
     "postcss": "8.5.26",
     "nanoid": "3.3.18",
     "websocket-driver": "0.8.3",
-    "postcss-selector-parser": "7.1.6"
+    "postcss-selector-parser": "7.1.8"
   }
 }

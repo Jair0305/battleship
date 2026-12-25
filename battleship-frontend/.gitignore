@@ -8,6 +8,10 @@
 # configuración de build
 /dist
 
+# resultados de Playwright
+/playwright-report
+/test-results
+
 # archivos de configuración del sistema
 .DS_Store
 Thumbs.db

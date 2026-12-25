@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import io
 import json
+import os
 from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
@@ -31,8 +32,10 @@ def main():
     with tempfile.TemporaryDirectory(prefix="battleship-java-trust-") as temporary:
         root = Path(temporary)
         root.chmod(0o755)
-        (root / "chains").mkdir(mode=0o755)
-        (root / "roots").mkdir(mode=0o755)
+        for folder in (root / "chains", root / "roots"):
+            folder.mkdir()
+            # Explicit: a private umask, as in the manual release, would trim the mode given to mkdir.
+            folder.chmod(0o755)
         for index, certificate in enumerate(json.loads(roots_data)):
             path = root / "roots" / (str(index) + ".pem")
             path.write_text(certificate["pem"])
@@ -56,7 +59,9 @@ def main():
         shutil.copyfile(fingerprints, root / "fingerprints.txt")
         (root / "fingerprints.txt").chmod(0o644)
         if args.compiler_image:
+            # As this user: a class file owned by root could not be made readable below.
             subprocess.run(["docker", "run", "--rm", "--network", "none", "--memory", "256m", "--cpus", "0.5",
+                            "--user", str(os.getuid()) + ":" + str(os.getgid()),
                             "--mount", "type=bind,source=" + str(root) + ",target=/verification",
                             "--mount", "type=bind,source=" + str(directory / "CheckJavaTrust.java") + ",target=/CheckJavaTrust.java,readonly",
                             "--entrypoint", "/opt/java/jdk/bin/javac", args.compiler_image,

@@ -25,5 +25,6 @@ public record TableSnapshot(
         boolean rematchA,
         boolean rematchB,
         PrivateMatchView privateView,
-        SpectatorMatchView spectatorView) {
+        SpectatorMatchView spectatorView,
+        List<MatchParticipant> participants) {
 }

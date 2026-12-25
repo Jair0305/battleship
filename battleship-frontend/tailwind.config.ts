@@ -1,68 +1,25 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
+import nightly from "./tailwind.nightly";
 
 const config: Config = {
-  content: [
-    "./pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./app/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
+  presets: [nightly],
+  content: ["./app/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        night: {
-          bg: "#090909",
-          void: "#0d0d0b",
-          ink: "#151513",
-          panel: "#171713",
-          line: "rgba(241, 251, 134, 0.16)",
-          text: "#f7f7ef",
-          muted: "#a3a398",
-          faint: "#95958b",
-          accent: "#b9f95a",
-          "accent-strong": "#d7ff73",
-          "accent-ink": "#101309",
-          danger: "#ff5f69",
-          warning: "#f5c85c",
-          success: "#8df0b0",
-          info: "#67d7ff",
-          rival: "#ff6ba8",
-          signal: "#8ac7ff",
-        },
+        water: "var(--color-water)",
+        hull: "var(--color-hull)",
       },
-      fontFamily: {
-        ui: ["var(--font-geist)", "system-ui", "sans-serif"],
-        display: ["var(--font-pixel)", "var(--font-geist-mono)", "monospace"],
-        mono: ["var(--font-geist-mono)", "ui-monospace", "monospace"],
-      },
-      borderRadius: {
-        night: "var(--night-radius)",
-        "night-sm": "var(--night-radius-sm)",
-      },
-      transitionTimingFunction: {
-        night: "var(--night-ease)",
-        "night-snap": "var(--night-ease-snap)",
-      },
-      transitionDuration: {
-        "night-press": "var(--night-dur-press)",
-        "night-fast": "var(--night-dur-fast)",
-        "night-base": "var(--night-dur-base)",
-      },
-      boxShadow: {
-        night: "var(--night-shadow)",
-        "night-inner": "var(--night-inner)",
-      },
-      animation: {
-        "night-fade-up": "nightly-enter var(--night-dur-enter) var(--night-ease) both",
-        "night-enter": "nightly-enter var(--night-dur-enter) var(--night-ease) both",
-        "night-pulse": "nightly-pulse 1.2s var(--night-ease) infinite",
-      },
-      backgroundImage: {
-        "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
-        "gradient-conic":
-          "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
+      gridTemplateColumns: {
+        side: "minmax(0, 1fr) 20rem",
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Room for the two boards side by side with cells of 28 px. The same condition is in app/styles/game.css.
+    plugin(({ addVariant }) => addVariant("wide", "@media (min-width: 900px), (min-width: 800px) and (orientation: landscape)")),
+  ],
 };
+
 export default config;

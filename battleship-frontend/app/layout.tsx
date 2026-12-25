@@ -1,31 +1,42 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono, Pixelify_Sans } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist } from "next/font/google";
+import "./styles/nightly.css";
+import "./styles/game.css";
 import "./globals.css";
-import Header from './components/Header';
-import { GameFooter, GameShell } from "./components/nightly/primitives";
+import Header from "./components/Header";
+import { SessionKeeper } from "./components/SessionKeeper";
+import { Opening } from "./components/ui";
+import { PAGE_COLOR } from "./lib/site";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
-const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
-const pixel = Pixelify_Sans({ subsets: ["latin"], variable: "--font-pixel" });
-const nightlyNav = <Header />;
-const nightlyFooter = <GameFooter />;
 
 export const metadata: Metadata = {
-  title: "Nightly Games | Battleship",
-  description: "Battleship en la plataforma Nightly Games",
+  metadataBase: new URL("https://battleship.nightly.mx"),
+  title: { default: "Battleship | NightlyGames", template: "%s | Battleship" },
+  description: "Battleship en NightlyGames: diez barcos por bando en un mar de 10×10, contra alguien o contra la CPU.",
+  openGraph: { siteName: "NightlyGames", locale: "es_MX", type: "website" },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = { themeColor: PAGE_COLOR };
+
+/**
+ * The server renders the entry for everybody because it does not know the session. With one stored, this mark hides
+ * the entry until the page takes over (see globals.css): otherwise it would flash on every reload, also in the
+ * middle of a match.
+ */
+const HIDE_ENTRY = `try{if(sessionStorage.getItem("bship:session")||localStorage.getItem("bship:session"))document.documentElement.dataset.session=""}catch(e){}`;
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es">
-      <body className={`${geist.variable} ${geistMono.variable} ${pixel.variable} bg-night font-ui text-night-text`}>
-        <GameShell nav={nightlyNav} footer={nightlyFooter}>
-          {children}
-        </GameShell>
+    <html lang="es" className={geist.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: HIDE_ENTRY }} />
+      </head>
+      <body className="flex min-h-dvh flex-col">
+        <Opening except="^/juego/" />
+        <SessionKeeper />
+        <Header />
+        {children}
       </body>
     </html>
   );

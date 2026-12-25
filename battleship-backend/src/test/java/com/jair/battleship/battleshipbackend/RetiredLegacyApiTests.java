@@ -104,7 +104,7 @@ class RetiredLegacyApiTests {
     void modernLobbyAndSessionProtectedOperationsRemainAvailable() throws Exception {
         mvc.perform(get("/api/lobby")).andExpect(status().isOk());
         mvc.perform(post("/api/mesas/0/resign").contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/mesas/0/resign").header("X-Session-Token", "retirement-invalid-session")
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());

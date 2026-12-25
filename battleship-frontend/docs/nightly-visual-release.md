@@ -1,3 +1,5 @@
+> **Registro histórico.** Cuenta una publicación hecha con el aspecto anterior a la marca NightlyGames. Para publicar hoy, sigue el [README del repositorio](../../README.md).
+
 # Nightly Visual Release / 2026-10-01
 
 ## Reviewed And Published

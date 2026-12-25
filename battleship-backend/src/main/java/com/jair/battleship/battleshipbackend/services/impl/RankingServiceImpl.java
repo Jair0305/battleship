@@ -182,14 +182,7 @@ public class RankingServiceImpl implements RankingService {
     public List<Map<String, Object>> obtenerRanking(String periodo) {
         List<Map<String, Object>> ranking = new ArrayList<>();
         int rank = 1;
-        var users = usuarioRepository.findAll().stream()
-                .filter(usuario -> usuario.getGamesPlayed() > 0)
-                .sorted(Comparator.comparingInt(Usuario::getRating).reversed()
-                        .thenComparing(Usuario::getWins, Comparator.reverseOrder())
-                        .thenComparing(Usuario::getUsername))
-                .limit(10)
-                .toList();
-        for (Usuario usuario : users) {
+        for (Usuario usuario : usuarioRepository.findTop50ByGamesPlayedGreaterThanOrderByRatingDescWinsDescUsernameAsc(0)) {
             Map<String, Object> item = new HashMap<>();
             item.put("rank", rank++);
             item.put("jugadorId", usuario.getId());

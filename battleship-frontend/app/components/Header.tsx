@@ -1,44 +1,65 @@
 "use client";
 
-import Link from "next/link";
-import { logout } from "../lib/api";
+import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useSessionUser } from "../hooks/useSessionUser";
-import { GameButton, GameNavbar, GameScore, gameButtonClassName } from "./nightly/primitives";
-
-function signOut() {
-  logout();
-}
+import { api, logout } from "../lib/api";
+import { rivalSeat, runningMatch } from "../lib/table";
+import { ConfirmDialog } from "./battleship/ConfirmDialog";
+import { ButtonLink, SiteHeader } from "./ui";
 
 export default function Header() {
+  const router = useRouter();
+  const pathname = usePathname();
   const session = useSessionUser();
+  const atTable = pathname.startsWith("/juego/");
+  /** What leaving may lose, while asking about it, and the session that asked. */
+  const [question, setQuestion] = useState<{ token: string; text: string; confirm: string } | null>(null);
+
+  const leave = () => {
+    logout();
+    if (atTable) router.push("/");
+  };
+
+  // A match may be waiting at a table that is not on this page.
+  const askFirst = async () => {
+    const answer = await api.lobby().then(
+      (lobby) => {
+        const match = runningMatch(lobby);
+        return match && {
+          text: `Tienes una partida en curso contra ${rivalSeat(match)?.displayName ?? "tu rival"}. Si sales, la pierdes.`,
+          confirm: "Salir y perder",
+        };
+      },
+      () => ({ text: "No se pudo saber si tienes una partida en curso. Si la tienes, la pierdes al salir.", confirm: "Salir" }),
+    );
+    if (answer && session) setQuestion({ token: session.token, ...answer });
+    else leave();
+  };
 
   return (
-    <GameNavbar statusText="Clásico 10×10">
-      {session ? (
-        <>
-          <div className="hidden items-center gap-4 sm:flex">
-            <div className="text-right">
-              <div className="max-w-36 truncate font-mono text-sm text-night-text">{session.displayName}</div>
-              <div className="font-mono text-[0.62rem] uppercase tracking-[0.18em] text-night-faint">
-                {session.guest ? "Invitado" : "Registrado"}
-              </div>
-            </div>
-            {!session.guest && <GameScore label="Rating" value={session.rating ?? "--"} />}
-          </div>
-          <GameButton variant="secondary" size="sm" onClick={signOut}>
-            Salir
-          </GameButton>
-        </>
-      ) : (
-        <>
-          <Link href="/" className={gameButtonClassName("ghost", "sm")}>
-            Entrar
-          </Link>
-          <Link href="/register" className={gameButtonClassName("secondary", "sm")}>
-            Registro
-          </Link>
-        </>
-      )}
-    </GameNavbar>
+    <>
+      <SiteHeader
+        className="site-header"
+        game="Battleship"
+        nav={[
+          { href: "/", label: "Duelos", current: pathname === "/" || atTable },
+          { href: "/practica", label: "Práctica" },
+          { href: "/clasificacion", label: "Clasificación" },
+        ]}
+        user={session && { name: session.displayName, rating: session.rating }}
+        onLogout={askFirst}
+        action={<ButtonLink href="/login" size="sm" className="signed-out">Entrar</ButtonLink>}
+      />
+      <ConfirmDialog
+        open={question !== null && question.token === session?.token}
+        title="Salir"
+        confirm={question?.confirm}
+        onConfirm={leave}
+        onClose={() => setQuestion(null)}
+      >
+        {question?.text}
+      </ConfirmDialog>
+    </>
   );
 }
