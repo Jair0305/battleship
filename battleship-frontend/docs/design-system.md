@@ -212,7 +212,7 @@ La página actual se marca sola por su dirección; `current` lo decide a mano. S
 - El panel solo revisa que no falte nada y que la contraseña se repita igual. Las reglas de un juego, como el mínimo de letras, van en su función y se devuelven como cualquier otro error. `limits` es el largo máximo que acepta su servidor; sin él no se corta nada.
 - Si la función cambia de página con `router.push`, el botón sigue esperando hasta que aparece la nueva.
 - Desde el enlace de una mesa se pasa una sola acción: "Entrar a la mesa". La frase puede llegar después: su lugar ya está apartado.
-- Un aviso que no es del formulario, como el de una sesión que terminó, va en un `Notice` antes del panel.
+- Un aviso que no es del formulario, como el de una sesión que terminó, va antes del panel en un `<p role="alert">`: llega junto con la pantalla, y un `Notice` solo se oye cuando su texto cambia.
 
 ## Apertura
 

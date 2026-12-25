@@ -26,7 +26,7 @@ app/components/ui/Toast.tsx	shared	81233ad2305b8cc49da4bcafc75fd9d591910cfaff215
 app/sistema/page.tsx	shared	327ebc70d16c73a626512dd88357fd8d82190610a769669ee140040c3a71069c	Página de muestra, solo en desarrollo
 app/sistema/Sample.tsx	shared	63626568bc8a5d945d4298bc2005c8fab9dd381003200acf66af12c62b2261b1	Ya no trae estilos propios: el juego carga los del sistema
 e2e/sistema.spec.ts	shared	f8e4bd5d762f3bc53d4efdc052a2b12b26670aa700f73b1a8a018a874c74c2af	El logo quieto de la apertura se busca desde antes de que la página termine de abrir
-docs/design-system.md	shared	66bf80c6302fd66aa1a1704732cf9ef46d1dffc378030db0b5de2fa424f24aee	La apertura, dónde están las excepciones y cómo se alinea un botón sin caja
+docs/design-system.md	shared	be79e250267b84668d2d6b11a44bbd9226eedc60f5abfd2d1845a533f3ab2d39	El aviso de una sesion que termino va en un parrafo con role alert
 scripts/check-system.config.json	shared	20a901ac8c4bc6d6d6bdce8fd5236816f07c95b24b4f4513560e67acb277a5e0	
 scripts/check-system.mjs	shared	14074c29820491376e39bc062c48fdff7fff00c2102e82d22af194d90e72fe6c	Copia de la skill build-design-system
 scripts/oklch.mjs	shared	6a4d45d28dd0aba833a56ac43e9ab38d6cece263bd98b142470a82ff4b795d13	Copia de la skill build-design-system
