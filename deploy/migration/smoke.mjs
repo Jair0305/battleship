@@ -134,9 +134,9 @@ try {
     assert.equal(players.reduce((sum, player) => sum + player.losses, 0), 1);
     assert.ok(players.every(player => player.rating !== 1200));
     const ranking = await api('/ranking/historico');
-    // The public leaderboard contains only the top ten, so either new player
+    // The public leaderboard contains only the top fifty, so either new player
     // may be absent when this restored test database already has ranked games.
-    assert.ok(ranking.length > 0 && ranking.length <= 10);
+    assert.ok(ranking.length > 0 && ranking.length <= 50);
     for (const [index, entry] of ranking.entries()) {
       assert.equal(entry.rank, index + 1);
       if (index > 0) assert.ok(ranking[index - 1].puntos >= entry.puntos);
