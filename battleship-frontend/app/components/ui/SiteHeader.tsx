@@ -56,6 +56,7 @@ export function SiteHeader({ game, nav, user, onLogout, action, homeHref = "/", 
   const [menuOpen, setMenuOpen] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [leaving, startLeaving] = useTransition();
+  const account = Boolean(user || action);
 
   // La cabecera sigue aquí al cambiar de página o de jugador; el menú que se abrió antes, no.
   const now = `${pathname} ${user?.name}`;
@@ -87,7 +88,7 @@ export function SiteHeader({ game, nav, user, onLogout, action, homeHref = "/", 
         </Link>
         <span className="ml-6 shrink-0 font-semibold lg:border-l lg:border-line lg:pl-6 lg:font-medium lg:text-subtle">{game}</span>
 
-        <nav aria-label="Secciones" className="ml-auto flex shrink-0 gap-1 pl-4 max-lg:hidden">
+        <nav aria-label="Secciones" className={cx("ml-auto flex shrink-0 gap-1 pl-4 max-lg:hidden", !account && "-mr-2 xl:-mr-3")}>
           {nav.map(item => {
             const current = isCurrent(item, pathname);
             return (
@@ -97,12 +98,15 @@ export function SiteHeader({ game, nav, user, onLogout, action, homeHref = "/", 
             );
           })}
         </nav>
-        <div className="ml-4 flex min-w-0 items-center gap-2 max-lg:hidden xl:ml-8">
-          {user ? <Player user={user} className="text-right text-control" /> : action}
-          {user && onLogout && <Button variant="ghost" size="sm" pending={leaving} onClick={leave} className="mr-hang">Salir</Button>}
-        </div>
+        {account && (
+          <div className="ml-4 flex min-w-0 items-center gap-2 max-lg:hidden xl:ml-8">
+            {user ? <Player user={user} className="text-right text-control" /> : action}
+            {user && onLogout && <Button variant="ghost" size="sm" pending={leaving} onClick={leave} className="mr-hang">Salir</Button>}
+          </div>
+        )}
 
-        <Button variant="ghost" size="sm" aria-haspopup="dialog" onClick={() => setMenuOpen(true)} className="ml-auto mr-hang lg:hidden">Menú</Button>
+        {/* Mientras no se sabe quién juega puede no haber nada que abrir. */}
+        {(account || nav.length > 0) && <Button variant="ghost" size="sm" aria-haspopup="dialog" onClick={() => setMenuOpen(true)} className="ml-auto mr-hang lg:hidden">Menú</Button>}
       </div>
       <Notice tone="error" className="mx-auto w-page pb-3">{!menuOpen && failure}</Notice>
 
@@ -117,7 +121,7 @@ export function SiteHeader({ game, nav, user, onLogout, action, homeHref = "/", 
             );
           })}
         </nav>
-        {(user || action) && (
+        {account && (
           <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
             {user ? <Player user={user} /> : action}
             {user && onLogout && <Button pending={leaving} onClick={leave}>Salir</Button>}

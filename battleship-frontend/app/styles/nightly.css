@@ -74,7 +74,7 @@
   --leading-title: 1.15;
   --tracking-title: -0.02em; /* desde 20 */
   --tracking-display: -0.02em; /* más cerrado, queda una costura entre las dos "t" de Battleship */
-  --optical-display: -0.08em; /* el aire propio de la "B", para que caiga a plomo con el logo */
+  --optical-display: -0.07em; /* el aire propio de la "B", para que caiga a plomo con el logo */
 
   /* Medidas de página */
   --page-width: 1200px; /* cuenta los márgenes de los lados */

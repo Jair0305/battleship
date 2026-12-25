@@ -53,8 +53,10 @@ test.describe("the opening", () => {
   ] as const) {
     test(`${reason} it is the logo, for a moment`, async ({ page: tab }) => {
       await prepare(tab);
+      // It is there for a moment, which may pass before a loaded machine finishes opening the page.
+      const logo = expect(cover(tab).getByRole("img", { name: "NightlyGames" })).toHaveCSS("opacity", "1");
       await tab.goto("/");
-      await expect(cover(tab).getByRole("img", { name: "NightlyGames" })).toHaveCSS("opacity", "1");
+      await logo;
       await expect(cover(tab).locator("video")).toHaveCount(0);
       await expect(cover(tab)).toHaveCount(0);
     });
