@@ -388,7 +388,7 @@ public class MultiplayerService {
     }
 
     private Optional<Mesa> waitingTable(SesionJugador session) {
-        Set<String> lastMatch = tokensOfLastMatch(session);
+        Set<String> lastMatch = participacionRepository.findTokensOfLastMatch(session.getToken());
         Mesa withLastRival = null;
         for (Long mesaId : mesaRepository.findIdsWaitingForRival(ACTIVE_STATES, FINISHED_STATES, presentSince())) {
             Mesa mesa = lockMesa(mesaId);
@@ -402,13 +402,6 @@ public class MultiplayerService {
             withLastRival = mesa;
         }
         return Optional.ofNullable(withLastRival);
-    }
-
-    private Set<String> tokensOfLastMatch(SesionJugador session) {
-        return participacionRepository.findFirstByJugadorSessionTokenOrderByIdDesc(session.getToken()).stream()
-                .flatMap(last -> participacionRepository.findByPartidaId(last.getPartida().getId()).stream())
-                .map(played -> played.getJugador().getSessionToken())
-                .collect(Collectors.toSet());
     }
 
     private boolean sameAccount(Usuario one, Usuario other) {

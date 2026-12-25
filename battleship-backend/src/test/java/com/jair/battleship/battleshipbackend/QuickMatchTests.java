@@ -6,7 +6,10 @@ import com.jair.battleship.battleshipbackend.models.entities.Mesa;
 import com.jair.battleship.battleshipbackend.models.entities.Sala;
 import com.jair.battleship.battleshipbackend.models.entities.Usuario;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -24,6 +27,11 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class QuickMatchTests extends GameTestSupport {
+
+    @Autowired
+    private TransactionTemplate transactions;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void twoPeopleEndUpFacingEachOther() {
@@ -93,6 +101,38 @@ class QuickMatchTests extends GameTestSupport {
         assertThat(service.quickMatch(table.bravo().token()).id()).isEqualTo(other);
         // Somebody who did not play against her still goes to the oldest table.
         assertThat(service.quickMatch(guest("Dani").token()).id()).isEqualTo(oldest);
+    }
+
+    @Test
+    void whoeverLeavesWhileTheirLastRivalLooksForThemStaysOut() throws Exception {
+        Table table = play(guest("Ana"), guest("Beto"));
+        service.resign(table.mesaId(), table.bravo().token());
+        service.leaveTable(table.mesaId(), table.bravo().token());
+        assertThat(service.quickMatch(table.alpha().token()).id()).isEqualTo(table.mesaId());
+
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            Future<TableSnapshot> search = transactions.execute(status -> {
+                mesaRepository.findByIdForUpdate(table.mesaId()).orElseThrow();
+                Future<TableSnapshot> started = thread.submit(() -> service.quickMatch(table.bravo().token()));
+                waitUntilSomebodyIsHeldBack();
+                service.leaveTable(table.mesaId(), table.alpha().token());
+                return started;
+            });
+
+            TableSnapshot found = search.get(10, TimeUnit.SECONDS);
+            assertThat(found.mySeat()).isEqualTo("A");
+            assertThat(found.seatB().occupied()).isFalse();
+            assertThat(service.table(table.mesaId(), table.alpha().token()).mySeat()).isNull();
+        }
+    }
+
+    private void waitUntilSomebodyIsHeldBack() {
+        long end = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (jdbc.queryForObject("select count(*) from INFORMATION_SCHEMA.SESSIONS where BLOCKER_ID is not null",
+                Integer.class) == 0) {
+            assertThat(System.nanoTime()).as("nobody waited for the table").isLessThan(end);
+            Thread.onSpinWait();
+        }
     }
 
     @Test
