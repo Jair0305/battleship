@@ -291,7 +291,8 @@ export function invitation(table: TableSnapshot) {
   const place = `${table.nombre}, ${table.salaNombre}`;
   const [one, other] = seatedNames(table);
   if (other) return `${one} y ${other} ya están en ${place}. Entra para ver su partida.`;
-  return one ? `${one} espera rival en ${place}.` : `${place}, sin nadie todavía.`;
+  if (!one) return `${place}, sin nadie todavía.`;
+  return isOver(table) ? `${one} está en ${place}. Hay un lugar libre.` : `${one} espera rival en ${place}.`;
 }
 
 export type LobbyRow = {
@@ -314,21 +315,24 @@ export function lobbyRows({ salas }: LobbySnapshot): LobbyRow[] {
 
 function lobbyOrder(table: TableSnapshot) {
   if (table.mySeat) return 0;
-  return freeSeat(table) ? 1 : 2;
+  return freeSeat(table) && !isOver(table) ? 1 : 2;
 }
 
+/** Whoever stays alone at a finished match looks at the result and does not wait for anybody. */
 function lobbyRow(table: TableSnapshot): LobbyRow {
   const [one, other] = seatedNames(table);
-  const stage = isPlaying(table) ? "en juego" : isOver(table) ? "partida terminada" : "por empezar";
-  const row = { id: table.id, where: other ? `${table.salaNombre}, ${stage}` : table.salaNombre };
+  const over = isOver(table);
+  const stage = isPlaying(table) ? "en juego" : over ? "partida terminada" : "por empezar";
+  const row = { id: table.id, where: other || over ? `${table.salaNombre}, ${stage}` : table.salaNombre };
   if (table.mySeat) {
     const rival = rivalSeat(table);
-    const who = !rival ? "Esperas rival" : isPlaying(table) ? `Juegas contra ${nameOf(rival)}` : `${nameOf(rival)} está en tu mesa`;
+    const alone = over ? "Tu mesa" : "Esperas rival";
+    const who = !rival ? alone : isPlaying(table) ? `Juegas contra ${nameOf(rival)}` : `${nameOf(rival)} está en tu mesa`;
     return { ...row, who, action: "Volver", about: "a tu mesa" };
   }
   return other
     ? { ...row, who: `${one} contra ${other}`, action: "Ver", about: `la partida de ${one} contra ${other}` }
-    : { ...row, who: `${one} espera rival`, action: "Entrar", about: `a la mesa de ${one}` };
+    : { ...row, who: over ? `Mesa de ${one}` : `${one} espera rival`, action: "Entrar", about: `a la mesa de ${one}` };
 }
 
 /** The match this person is playing now, at any table. */

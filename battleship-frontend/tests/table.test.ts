@@ -300,6 +300,13 @@ test("the lobby lists every table once, first those where somebody waits", () =>
     "Juegas contra bruno / Sala 1, en juego / Volver",
     "bruno espera rival / Sala 1 / Entrar",
   ]);
+  // Whoever stays at a finished match only looks at the result: nobody waits there.
+  const over = { estado: "ABANDONED" as const, ganadorId: ALBA, seatB: seat("B", null) };
+  assert.deepEqual(read([playing([], { ...over, mySeat: null }), waiting]), [
+    "bruno espera rival / Sala 1 / Entrar",
+    "Mesa de alba / Sala 1, partida terminada / Entrar",
+  ]);
+  assert.deepEqual(read([playing([], over)]), ["Tu mesa / Sala 1, partida terminada / Volver"]);
   assert.equal(runningMatch(lobby([waiting, busy])), null);
   assert.equal(runningMatch(lobby([waiting, playing()]))?.id, 7);
 });
@@ -308,4 +315,6 @@ test("a link to a table says who is there", () => {
   assert.equal(invitation(table()), "Mesa 3, Sala 1, sin nadie todavía.");
   assert.equal(invitation(table({ seatB: seat("B", BRUNO) })), "bruno espera rival en Mesa 3, Sala 1.");
   assert.equal(invitation(playing()), "alba y bruno ya están en Mesa 3, Sala 1. Entra para ver su partida.");
+  const over = playing([], { estado: "FINISHED", ganadorId: ALBA, seatB: seat("B", null) });
+  assert.equal(invitation(over), "alba está en Mesa 3, Sala 1. Hay un lugar libre.");
 });

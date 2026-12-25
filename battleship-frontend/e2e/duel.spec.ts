@@ -77,6 +77,12 @@ test("two people find each other, fight, play again and one leaves", async ({ jo
   await expect(line(alba)).toContainText("bruno se fue de la mesa.");
   await expect(alba.getByRole("button", { name: "Revancha" })).toHaveCount(0);
   await expect(alba.getByRole("button", { name: "Buscar rival" })).toBeVisible();
+
+  // alba only looks at the result, so nothing says that a rival is wanted there.
+  await bruno.goto(alba.url());
+  await expect(bruno.getByText("alba está en")).toContainText("Hay un lugar libre.");
+  await alba.getByRole("link", { name: "Duelos" }).click();
+  await expect(alba.getByRole("listitem").filter({ hasText: "Tu mesa" })).toContainText("partida terminada");
 });
 
 /** The server does what is asked, but its answer stays on the way until it is let go. */
