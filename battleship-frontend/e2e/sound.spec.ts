@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { cell, enterAsGuest, expect, marker, placeAtRandom, shootAnywhere, test } from "./people";
-import { effectsOf, expectEffects, listenTo, lookAway, loudness } from "./sound";
+import { effectsOf, expectEffects, layers, listenTo, lookAway, loudness } from "./sound";
 
 const music = (page: Page) => page.getByRole("button", { name: "Música", exact: true });
 const effects = (page: Page) => page.getByRole("button", { name: "Efectos de sonido", exact: true });
@@ -11,6 +11,17 @@ async function wake(page: Page) {
   await expect(music(page)).toBeVisible();
   await page.mouse.click(4, 300);
   await expect.poll(() => page.evaluate(() => window.heard.started.some((one) => one.loop)), { timeout: 20_000 }).toBe(true);
+}
+
+/** Keeps an address waiting until somebody calls what it returns. */
+async function hold(page: Page, address: string) {
+  let bring!: () => void;
+  const brought = new Promise<void>((resolve) => { bring = resolve; });
+  await page.route(address, async (route) => {
+    await brought;
+    await route.continue();
+  });
+  return bring;
 }
 
 /** Says that it opens webm, and then Web Audio does not. */
@@ -88,6 +99,21 @@ test("a browser that cannot open the first format gets the music and the effects
   await effectsOf(page);
   await page.getByRole("button", { name: /Cadete/ }).click();
   await expectEffects(page, "tap");
+});
+
+test("the music of the lobby goes on until the one of the game is here", async ({ join }) => {
+  const page = await join();
+  await listenTo(page);
+  const bring = await hold(page, "**/sound/game.*");
+  await page.goto("/practica");
+  await wake(page);
+  await effects(page).click();
+  await page.getByRole("button", { name: /Cadete/ }).click();
+  await page.waitForTimeout(1_500);
+  expect(await layers(page)).toBe(1);
+  expect(await loudness(page)).toBeGreaterThan(0.003);
+  bring();
+  await expect.poll(() => layers(page)).toBe(3);
 });
 
 test("placing a fleet and fighting with it sound like what happens", async ({ join }) => {

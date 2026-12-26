@@ -81,7 +81,11 @@ const LOADING_MS = 400;
 const WAKING_MS = 2_000;
 /** Lo que el audio espera para descansar: que la música termine de irse. */
 const RESTING_MS = 1_000;
-const EFFECTS_LEVEL = 0.9;
+const EFFECTS_LEVEL = 0.7;
+/** Desde aquí la salida se dobla, para que varios golpes a la vez no pasen de 1, que es donde el navegador los corta. */
+const BEND = 0.75;
+/** Lo más fuerte que se espera antes de doblarla. */
+const LOUDEST = 4;
 const OPEN_HZ = 20_000;
 const MUFFLED_HZ = 700;
 /** Cincuenta milisegundos de silencio en un WAV. */
@@ -173,7 +177,7 @@ export function createSound<const K extends SoundKit>(kit: K, home: Scene<K>) {
   function start(audio: AudioContext, { name, tape }: { name: string; tape: Tape }): Playing {
     const out = new GainNode(audio, { gain: 0 });
     out.connect(musicOut);
-    out.gain.setTargetAtTime(1, audio.currentTime, 0.7);
+    out.gain.setTargetAtTime(1, audio.currentTime, 0.3);
     const spans = Object.entries(kit.themes[name].layers);
     const length = Math.max(...spans.map(([, [, seconds]]) => seconds));
     const when = audio.currentTime + 0.05;
@@ -202,17 +206,20 @@ export function createSound<const K extends SoundKit>(kit: K, home: Scene<K>) {
   /** Deja sonando lo que pide la escena de ahora, con sus capas en su volumen. */
   function tune() {
     if (!context) return;
-    const wanted = scene();
-    const heard = soundSettings().music && !document.hidden;
-    if (playing && (!heard || playing.theme !== wanted.theme)) {
-      // Quien la quita la quiere fuera ya. De un tema a otro, uno se va mientras el otro llega.
-      stop(context, playing, heard ? 1.2 : 0.3);
+    const { music } = soundSettings();
+    if (!music) theme = null;
+    if (!music || document.hidden) {
+      // Quien la quita la quiere fuera ya.
+      if (playing) stop(context, playing, 0.3);
       playing = null;
+      return;
     }
-    if (!soundSettings().music) theme = null;
-    if (!heard || context.state !== "running") return;
-    if (!playing) {
+    if (context.state !== "running") return;
+    const wanted = scene();
+    if (playing?.theme !== wanted.theme) {
+      // La de antes sigue hasta que la nueva esté lista. Entonces una se va mientras la otra entra.
       if (theme?.name !== wanted.theme) return void openTheme(wanted.theme, context);
+      if (playing) stop(context, playing, 2.4);
       playing = start(context, theme);
     }
     const now = context.currentTime;
@@ -302,13 +309,15 @@ export function createSound<const K extends SoundKit>(kit: K, home: Scene<K>) {
       await silence.play().catch(() => {});
     }
     context = new AudioContext();
+    const out = new GainNode(context, { gain: 1 / LOUDEST });
+    out.connect(new WaveShaperNode(context, { curve: bent() })).connect(context.destination);
     effectsOut = new GainNode(context, { gain: EFFECTS_LEVEL });
     seenOut = new GainNode(context, { gain: document.hidden ? 0 : 1 });
-    seenOut.connect(effectsOut).connect(context.destination);
+    seenOut.connect(effectsOut).connect(out);
     musicOut = new GainNode(context, { gain: scene().level });
     wall = new BiquadFilterNode(context, { type: "lowpass", frequency: OPEN_HZ, Q: 0.5 });
     ducked = new GainNode(context);
-    musicOut.connect(wall).connect(ducked).connect(context.destination);
+    musicOut.connect(wall).connect(ducked).connect(out);
     context.addEventListener("statechange", () => {
       tune();
       catchUp();
@@ -325,7 +334,7 @@ export function createSound<const K extends SoundKit>(kit: K, home: Scene<K>) {
     opening ??= openAudio();
     if (context && context.state !== "running" && !document.hidden) void context.resume();
     if (hits) void openEffects(opening);
-    if (music && !playing) tune();
+    if (music && playing?.theme !== scene().theme) tune();
   }
 
   /** Nadie oye: la pestaña está escondida, o quitaron la música y los efectos. */
@@ -394,6 +403,16 @@ export function createSound<const K extends SoundKit>(kit: K, home: Scene<K>) {
 }
 
 export type Sound<K extends SoundKit = SoundKit> = ReturnType<typeof createSound<K>>;
+
+/** La curva de la salida: igual hasta `BEND` y de ahí cada vez más plana, sin pasar de 1. */
+export function bent() {
+  const middle = 4_096;
+  return Float32Array.from({ length: 2 * middle + 1 }, (_, i) => {
+    const level = (i / middle - 1) * LOUDEST;
+    const over = Math.abs(level) - BEND;
+    return over <= 0 ? level : Math.sign(level) * (BEND + (1 - BEND) * Math.tanh(over / (1 - BEND)));
+  });
+}
 
 /** El primer sonido de un archivo es su marca. Un formato la entrega unos milisegundos antes o después. */
 export function findMark(buffer: Pick<AudioBuffer, "getChannelData" | "sampleRate">, expected: number) {

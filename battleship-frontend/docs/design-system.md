@@ -253,7 +253,7 @@ sound.play("flag", { pan: -0.3 });
 - Las casillas de un `ui-board` no suenan solas: lo que pasa en ellas lo decide el juego.
 - `alert: true` es para lo que alguien está esperando, como su turno o un rival que llega. Suena también con la pestaña escondida, donde todo lo demás se calla.
 - `duck` son los segundos que la música baja para dejar oír algo importante. `far` lo aleja, `rate` lo hace más grave o más agudo y `delay` lo atrasa.
-- La música va por escenas. `useScene` pone la suya mientras esa pantalla esté; con `null` sigue la de la portada. Las capas de un tema empiezan juntas, así que subir o bajar una no corta la canción.
+- La música va por escenas. `useScene` pone la suya mientras esa pantalla esté; con `null` sigue la de la portada. Al cambiar de tema, el de antes sigue hasta que el otro termine de bajar. Las capas de un tema empiezan juntas, así que subir o bajar una no corta la canción.
 - Qué suena y cuándo se decide en `app/sound/cues.ts` y `app/sound/scenes.ts`, que comparan lo de antes con lo de ahora. Así, una respuesta repetida del servidor no suena dos veces y cada caso tiene su prueba.
 - Lleva sonido lo que alguien hizo o está esperando. No lo llevan pasar el puntero, cargar ni desplazarse. Todo lo que suena también se ve: nadie debe perderse nada por jugar en silencio.
 

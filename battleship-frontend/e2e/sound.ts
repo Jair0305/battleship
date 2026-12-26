@@ -8,6 +8,7 @@ interface Started {
   at: number;
   offset: number;
   loop: boolean;
+  ended: boolean;
 }
 
 interface Heard {
@@ -29,7 +30,9 @@ export async function listenTo(page: Page) {
     window.heard = heard;
     const { start } = AudioBufferSourceNode.prototype;
     AudioBufferSourceNode.prototype.start = function (when = 0, offset = 0, ...rest) {
-      heard.started.push({ at: performance.now(), offset, loop: this.loop });
+      const one = { at: performance.now(), offset, loop: this.loop, ended: false };
+      heard.started.push(one);
+      this.addEventListener("ended", () => { one.ended = true; });
       start.call(this, when, offset, ...rest);
     };
     const { connect } = AudioNode.prototype;
@@ -66,6 +69,9 @@ export async function expectEffects(page: Page, ...wanted: (Effect | RegExp)[]) 
   }, { message: "These never sounded" }).toEqual([]);
   return known;
 }
+
+/** How many layers of music are playing. */
+export const layers = (page: Page) => page.evaluate(() => window.heard.started.filter((one) => one.loop && !one.ended).length);
 
 /** How loud the page is right now, from 0 to 1. */
 export const loudness = (page: Page) => page.evaluate(() => {
