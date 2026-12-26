@@ -7,7 +7,7 @@ export { Dialog, type DialogProps } from "./Dialog";
 export { EntryLayout, type EntryLayoutProps } from "./EntryLayout";
 export { Empty, Loading, Spinner, type EmptyProps, type LoadingProps } from "./Feedback";
 export { Field, Select, TextInput, type FieldProps, type SelectProps, type SelectSize, type TextInputProps } from "./Field";
-export { ChevronDownIcon, CloseIcon } from "./icons";
+export { ChevronDownIcon, CloseIcon, MusicIcon, SpeakerIcon } from "./icons";
 export { List, ListRow, type ListProps, type ListRowProps } from "./List";
 export { Notice, type NoticeProps } from "./Notice";
 export { Opening, afterOpening } from "./Opening";
@@ -15,6 +15,8 @@ export { Segmented, SegmentedTabs, type SegmentedOption, type SegmentedProps, ty
 export { Section, type SectionProps } from "./Section";
 export { SiteFooter } from "./SiteFooter";
 export { SiteHeader, type SiteHeaderProps, type SiteNavItem, type SiteUser } from "./SiteHeader";
+export { cue, type SharedCue } from "./sound/cue";
+export { SoundControls } from "./SoundControls";
 export { Table, type TableColumn, type TableProps } from "./Table";
 export { TextLink } from "./TextLink";
 export { Toaster, toast } from "./Toast";

@@ -16,6 +16,8 @@ import {
   type Arrival,
 } from "../../lib/table";
 import type { SessionUser, TableSnapshot } from "../../lib/types";
+import { useGameMusic, useProblemSound } from "../../sound/hooks";
+import { tableScene } from "../../sound/scenes";
 import { EntryScreen } from "../EntryScreen";
 import { MessagePage } from "../MessagePage";
 import { Page } from "../Page";
@@ -124,7 +126,7 @@ async function arrive(mesaId: number): Promise<Arrival> {
 function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUser }) {
   const game = useTable(arrival);
   const { table } = game;
-  const chat = useTableChat(table.id);
+  const chat = useTableChat(table.id, session.displayName);
   const rating = useRatingChange(table, !session.guest);
   /** The match this person is asked about giving up: the next one starts without the question. */
   const [asking, setAsking] = useState<number | null>(null);
@@ -133,6 +135,8 @@ function TableRoom({ arrival, session }: { arrival: Arrival; session: SessionUse
   const [completed, setCompleted] = useState<number | null>(null);
   const match = useMemo(() => (table.privateView || table.spectatorView ? readMatch(table) : null), [table]);
   useDocumentTitle(tableTitle(table, match));
+  useGameMusic(tableScene(table));
+  useProblemSound(match && game.problem);
 
   const { partidaId, privateView } = table;
   const playing = isPlaying(table);

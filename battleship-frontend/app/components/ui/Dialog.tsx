@@ -4,6 +4,7 @@ import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, typ
 import { IconButton } from "./Button";
 import { cx } from "./cx";
 import { CloseIcon } from "./icons";
+import { cue } from "./sound/cue";
 
 const FOCUSABLE = "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex='-1'])";
 
@@ -73,6 +74,7 @@ export function Dialog({ open, onClose, title, description, children, actions, c
     if (!open || !dialog) return;
     const around = placesAround(document.activeElement);
     dialog.showModal();
+    cue("open");
     // En táctil, enfocar un campo abriría el teclado encima antes de poder leer nada.
     const wanted = initialFocus?.current;
     const opensKeyboard = wanted?.matches("input, textarea") && matchMedia("(pointer: coarse)").matches;
@@ -80,6 +82,7 @@ export function Dialog({ open, onClose, title, description, children, actions, c
     return () => {
       // El navegador devuelve el foco a quien lo abrió. Se revisa después, cuando la página ya terminó de cambiar.
       dialog.close();
+      cue("close");
       queueMicrotask(() => recoverFocus(around));
     };
   }, [open, initialFocus]);

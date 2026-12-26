@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 import {
-  AccessPanel, Button, ButtonLink, Card, CloseIcon, Dialog, Empty, EntryLayout, Field, IconButton, List, ListRow, Loading, Logo, Notice,
-  Section, Segmented, SegmentedTabs, Select, SiteHeader, Table, TextInput, TextLink, Tile, Toaster, toast,
+  AccessPanel, Button, ButtonLink, Card, CloseIcon, Dialog, Empty, EntryLayout, Field, IconButton, List, ListRow, Loading, Logo, MusicIcon,
+  Notice, Section, Segmented, SegmentedTabs, Select, SiteHeader, SpeakerIcon, Table, TextInput, TextLink, Tile, Toaster, toast,
   type ButtonVariant, type TableColumn,
 } from "../components/ui";
 
@@ -90,6 +90,14 @@ function Buttons() {
           <State name="icono foco" held="focus"><IconButton aria-label="Cerrar"><CloseIcon /></IconButton></State>
           <State name="icono presionado" held="pressed"><IconButton aria-label="Cerrar"><CloseIcon /></IconButton></State>
           <State name="icono deshabilitado"><IconButton aria-label="Cerrar" disabled><CloseIcon /></IconButton></State>
+          {[false, true].map(off => (
+            <State key={String(off)} name={off ? "sonido apagado" : "sonido encendido"}>
+              <div className="flex">
+                <IconButton aria-label="Música" aria-pressed={!off}><MusicIcon off={off} /></IconButton>
+                <IconButton aria-label="Efectos de sonido" aria-pressed={!off}><SpeakerIcon off={off} /></IconButton>
+              </div>
+            </State>
+          ))}
         </div>
         <State name="texto largo"><Button>Retar a {LONG_NAME}</Button></State>
         <State name="ancho completo"><Button variant="primary" size="lg" wide>Entrar a la mesa</Button></State>

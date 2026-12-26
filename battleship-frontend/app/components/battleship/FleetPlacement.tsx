@@ -11,6 +11,8 @@ import {
   type PlacementAction,
 } from "../../lib/placement";
 import type { ShipPlacement } from "../../lib/types";
+import { playAll } from "../../sound";
+import { placementCues } from "../../sound/cues";
 import { Button, cx } from "../ui";
 import { PlacementBoard } from "./Board";
 import { Countdown } from "./Countdown";
@@ -44,7 +46,11 @@ export function FleetPlacement({
   onConfirm: (fleet: ShipPlacement[], completed: boolean) => void;
 }) {
   const [state, dispatch] = useReducer(placementReducer, undefined, () => startPlacement(firstSpec, initial));
-  const send = (action: PlacementAction) => { if (!busy) dispatch(action); };
+  const send = (action: PlacementAction) => {
+    if (busy) return;
+    playAll(placementCues(state, action));
+    dispatch(action);
+  };
   // Every update of the table brings its own copy of the ships. These are the ones being placed.
   const { spec, held } = state;
   const missing = missingShips(state);

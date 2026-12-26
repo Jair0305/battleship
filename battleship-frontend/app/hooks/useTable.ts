@@ -6,6 +6,8 @@ import { api, ApiError, errorText, refreshSession } from "../lib/api";
 import { oneAtATime } from "../lib/oneAtATime";
 import { isOver, startTable, tableReducer, untilOf, type Arrival } from "../lib/table";
 import type { TableSnapshot } from "../lib/types";
+import { playAll } from "../sound";
+import { FIRE, tableCues } from "../sound/cues";
 import { useRealtime } from "./useRealtime";
 
 /** The server settles what ran out of time within a second. After this long, its message got lost. */
@@ -51,6 +53,13 @@ export function useTable(arrival: Arrival) {
     await api.table(mesaId).then(show, () => {});
   }));
   const offline = useRealtime([`/topic/mesas/${mesaId}`], refresh, refresh);
+
+  const { table } = state;
+  const heard = useRef(table);
+  useEffect(() => {
+    playAll(tableCues(heard.current, table));
+    heard.current = table;
+  }, [table]);
 
   const until = untilOf(state);
   useEffect(() => {
@@ -105,6 +114,7 @@ export function useTable(arrival: Arrival) {
 
   const shoot = useCallback(async (cell: string) => {
     if (shooting.current) return;
+    playAll([FIRE]);
     aim(cell);
     complain(null);
     const onItsWay = () => shooting.current === cell;

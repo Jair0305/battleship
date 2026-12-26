@@ -7,6 +7,7 @@ import Header from "./components/Header";
 import { SessionKeeper } from "./components/SessionKeeper";
 import { Opening } from "./components/ui";
 import { PAGE_COLOR } from "./lib/site";
+import { Sound } from "./sound/Sound";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
 
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="flex min-h-dvh flex-col">
         <Opening except="^/juego/" />
+        <Sound />
         <SessionKeeper />
         <Header />
         {children}

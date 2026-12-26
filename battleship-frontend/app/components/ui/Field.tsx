@@ -1,10 +1,11 @@
 "use client";
 
-import { isValidElement, useContext, useId, type ComponentPropsWithRef, type ReactNode } from "react";
+import { isValidElement, useContext, useEffect, useId, type ComponentPropsWithRef, type ReactNode } from "react";
 import { cx } from "./cx";
 import { FieldContext } from "./fieldLink";
 import { ChevronDownIcon } from "./icons";
 import { Segmented } from "./Segmented";
+import { cue } from "./sound/cue";
 
 export interface FieldProps {
   /** Siempre a la vista. */
@@ -26,10 +27,16 @@ export function Field({ label, help, error, children, className }: FieldProps) {
   // `htmlFor` solo puede señalar un control. A un grupo de opciones lo nombra este texto, por su id.
   const group = isValidElement(children) && children.type === Segmented;
   const Label = group ? "span" : "label";
+  const wrong = Boolean(error);
+
+  useEffect(() => {
+    if (wrong) cue("error");
+  }, [wrong]);
+
   return (
     <div className={cx("grid content-start gap-2", className)}>
       <Label id={labelId} htmlFor={group ? undefined : id} className="justify-self-start text-small font-medium">{label}</Label>
-      <FieldContext value={{ id, labelId, describedBy: cx(errorId, helpId) || undefined, invalid: Boolean(error) }}>{children}</FieldContext>
+      <FieldContext value={{ id, labelId, describedBy: cx(errorId, helpId) || undefined, invalid: wrong }}>{children}</FieldContext>
       {error && <p id={errorId} className="text-small text-danger">{error}</p>}
       {help && <p id={helpId} aria-live="polite" className="text-small text-subtle">{help}</p>}
     </div>

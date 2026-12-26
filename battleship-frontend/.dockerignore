@@ -10,6 +10,7 @@ README.md
 e2e
 playwright.config.ts
 playwright-report
+sound
 test-results
 tests
 skills-lock.json

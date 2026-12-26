@@ -1,6 +1,6 @@
 # Sistema visual de NightlyGames
 
-Lo comparten Buscaminas y Battleship. Estos archivos son iguales byte a byte en los dos repos: `app/styles/nightly.css`, `tailwind.nightly.ts`, `app/components/ui/`, `app/sistema/`, `e2e/sistema.spec.ts`, `public/brand/`, `scripts/` y este documento. Lo de un solo juego, como los números, los barcos o el agua, va en `app/styles/game.css` y en los componentes de ese juego.
+Lo comparten Buscaminas y Battleship. Estos archivos son iguales byte a byte en los dos repos: `app/styles/nightly.css`, `tailwind.nightly.ts`, `app/components/ui/`, `app/sistema/`, `e2e/sistema.spec.ts`, `public/brand/`, `scripts/`, `sound/` menos `effects.py` y `music.py`, y este documento. Lo de un solo juego, como los números, los barcos o el agua, va en `app/styles/game.css` y en los componentes de ese juego.
 
 La idea: **el cuadro del logo es la casilla**. Lo que parece cuadro se puede tocar; lo abierto es piso plano. La interfaz es blanco, negro y gris. El color solo informa del juego.
 
@@ -53,6 +53,7 @@ Todo se importa de `app/components/ui`.
 | Esperar datos, o que no haya | `Loading`, `Empty` | `Empty` dice qué se puede hacer |
 | La marca | `Logo`, `Tile` | Mínimo 210 y 32 px |
 | Cabecera y pie | `SiteHeader`, `SiteFooter` | El pie no va en una partida |
+| Quitar la música o los efectos | `SoundControls` | Ya va en la cabecera y en la entrada |
 | La entrada | `EntryLayout` con `AccessPanel` | Ya trae el logo y el pie |
 | La animación al abrir el juego | `Opening` | Una sola vez, al principio de `<body>` |
 
@@ -229,6 +230,32 @@ La página actual se marca sola por su dirección; `current` lo decide a mano. S
 - Lo que se abre solo al llegar espera con `afterOpening(() => setOpen(true))`: un diálogo queda encima de todo, también de la apertura.
 - Para cambiarla, reemplaza `public/brand/opening.mp4` y `public/brand/opening-vertical.mp4`. Van sin sonido, con fondo `#0a0a0a` y marcados como sRGB.
 - `nightly-opening` con el valor `off` en `localStorage` la apaga. Así corren las pruebas: está en `playwright.config.ts`.
+
+## Sonido
+
+Cada juego tiene su música y sus efectos. Cómo se hacen está en `sound/README.md`; aquí, cómo se usan.
+
+```tsx
+// app/sound/index.ts
+export const sound = createSound(KIT, { theme: "lobby", layers: { base: 1 }, level: 0.56 });
+
+// app/layout.tsx, una sola vez y dentro de <body>
+<Sound />
+
+// En una pantalla o en una jugada
+useScene(sound, playing ? { theme: "game", layers: { base: 1, hurry: 1 }, level: 0.42 } : null);
+sound.play("flag", { pan: -0.3 });
+```
+
+- Nada se baja ni suena antes del primer clic, toque o tecla: antes, el navegador no lo permite.
+- `SoundControls` quita la música y los efectos por separado. Lo elegido se guarda en `localStorage` como `nightly-sound` y vale para todas las pestañas. Con el ahorro de datos encendido, la música empieza apagada.
+- Las piezas ya suenan solas: los botones y los enlaces al usarlos, las opciones al elegirlas, `Dialog` al abrir y al cerrar, y `Notice` y `Field` cuando muestran un error. Un sonido que pidas al atender un clic toma el lugar del que trae el botón.
+- Las casillas de un `ui-board` no suenan solas: lo que pasa en ellas lo decide el juego.
+- `alert: true` es para lo que alguien está esperando, como su turno o un rival que llega. Suena también con la pestaña escondida, donde todo lo demás se calla.
+- `duck` son los segundos que la música baja para dejar oír algo importante. `far` lo aleja, `rate` lo hace más grave o más agudo y `delay` lo atrasa.
+- La música va por escenas. `useScene` pone la suya mientras esa pantalla esté; con `null` sigue la de la portada. Las capas de un tema empiezan juntas, así que subir o bajar una no corta la canción.
+- Qué suena y cuándo se decide en `app/sound/cues.ts` y `app/sound/scenes.ts`, que comparan lo de antes con lo de ahora. Así, una respuesta repetida del servidor no suena dos veces y cada caso tiene su prueba.
+- Lleva sonido lo que alguien hizo o está esperando. No lo llevan pasar el puntero, cargar ni desplazarse. Todo lo que suena también se ve: nadie debe perderse nada por jugar en silencio.
 
 ## Tablero
 

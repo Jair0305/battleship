@@ -12,6 +12,9 @@
 /playwright-report
 /test-results
 
+# tomas de los sonidos: sound/build.py las vuelve a hacer
+/sound/.takes
+
 # archivos de configuración del sistema
 .DS_Store
 Thumbs.db

@@ -14,6 +14,10 @@ import {
 } from "../../lib/practice";
 import { addPracticeResult, usePracticeRecord } from "../../lib/practiceRecord";
 import { FLEET, type ShipPlacement } from "../../lib/types";
+import { playAll, sound } from "../../sound";
+import { practiceCues } from "../../sound/cues";
+import { useGameMusic } from "../../sound/hooks";
+import { PLACING, practiceScene } from "../../sound/scenes";
 import { Page } from "../Page";
 import { Button } from "../ui";
 import { BattlePanel, BattleTool, BattleView, type BattleStatus } from "./BattleView";
@@ -46,11 +50,14 @@ const LEVELS: Array<{ key: PracticeLevel; name: string; about: string; crop: str
   },
 ];
 const levelName = (level: PracticeLevel) => LEVELS.find((item) => item.key === level)!.name;
+/** For whoever prefers no motion the computer answers at once. */
+const isCalm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function PracticeGame() {
   const [level, setLevel] = useState<PracticeLevel | null>(null);
   const [match, setMatch] = useState<PracticeMatch | null>(null);
   const [fleet, setFleet] = useState<ShipPlacement[]>();
+  useGameMusic(match ? practiceScene(match) : level && PLACING);
 
   if (match) {
     return <PracticeBattle match={match} onChange={setMatch} onAgain={() => setMatch(null)} onLevels={() => { setMatch(null); setLevel(null); }} />;
@@ -70,6 +77,7 @@ export function PracticeGame() {
             </>
           )}
           onConfirm={(own) => {
+            sound.play("horn", { duck: 2 });
             setFleet(own);
             setMatch(startPractice(level, own));
           }}
@@ -128,6 +136,7 @@ function PracticeBattle({
 
   const advance = (next: PracticeMatch) => {
     if (next === match) return;
+    playAll(practiceCues(match, next, isCalm()));
     onChange(next);
     if (next.winner) addPracticeResult(next.level, next.winner === "player");
   };
@@ -136,8 +145,7 @@ function PracticeBattle({
   const answer = useEffectEvent(() => advance(cpuShot(match)));
   useEffect(() => {
     if (winner || turn !== "cpu") return;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = setTimeout(() => answer(), calm ? 0 : 300 + Math.random() * 300);
+    const timer = setTimeout(() => answer(), isCalm() ? 0 : 300 + Math.random() * 300);
     return () => clearTimeout(timer);
   }, [winner, turn, match.history.length]);
 

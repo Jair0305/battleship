@@ -126,6 +126,24 @@ test.describe("on a computer", () => {
     await page.clock.resume();
   });
 
+  test("the music and the effects are turned off apart, and every place that has them shows it", async () => {
+    // The ones of the header and the ones of the entry.
+    const controls = (name: string) => sample().getByRole("group", { name: "Sonido", exact: true }).getByRole("button", { name, exact: true });
+    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem("nightly-sound") ?? "null"));
+    const music = controls("Música");
+    const effects = controls("Efectos de sonido");
+    for (const all of [music, effects]) await expect(all).toHaveCount(2);
+    await music.first().click();
+    for (const control of await music.all()) await expect(control).toHaveAttribute("aria-pressed", "false");
+    for (const control of await effects.all()) await expect(control).toHaveAttribute("aria-pressed", "true");
+    expect(await kept()).toEqual({ music: false, effects: true });
+    await effects.last().press("Enter");
+    for (const control of await effects.all()) await expect(control).toHaveAttribute("aria-pressed", "false");
+    await music.last().click();
+    await effects.first().click();
+    expect(await kept()).toEqual({ music: true, effects: true });
+  });
+
   test("a field answers to its label and reads out its error and its help", async () => {
     const user = region("Campos").getByRole("textbox", { name: "Usuario" });
     await region("Campos").getByText("Usuario", { exact: true }).click();

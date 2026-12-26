@@ -8,6 +8,7 @@ import { Button } from "./Button";
 import { cx } from "./cx";
 import { Dialog } from "./Dialog";
 import { Notice } from "./Notice";
+import { SoundControls } from "./SoundControls";
 
 export interface SiteNavItem {
   href: string;
@@ -63,7 +64,13 @@ export function SiteHeader({ game, nav, user, onLogout, action, homeHref = "/", 
   const [last, setLast] = useState(now);
   if (now !== last) {
     setLast(now);
+    closeMenu();
+  }
+
+  /** Lo que falló se dijo ahí mismo. No vuelve a decirse en la cabecera. */
+  function closeMenu() {
     setMenuOpen(false);
+    setFailure(null);
   }
 
   function leave() {
@@ -86,9 +93,9 @@ export function SiteHeader({ game, nav, user, onLogout, action, homeHref = "/", 
           <Logo width={220} className="max-lg:hidden" />
           <Tile size={34} alt="NightlyGames" className="lg:hidden" />
         </Link>
-        <span className="ml-6 shrink-0 font-semibold lg:border-l lg:border-line lg:pl-6 lg:font-medium lg:text-subtle">{game}</span>
+        <span className="ml-4 min-w-0 font-semibold leading-tight lg:ml-6 lg:shrink-0 lg:border-l lg:border-line lg:pl-6 lg:font-medium lg:text-subtle">{game}</span>
 
-        <nav aria-label="Secciones" className={cx("ml-auto flex shrink-0 gap-1 pl-4 max-lg:hidden", !account && "-mr-2 xl:-mr-3")}>
+        <nav aria-label="Secciones" className="ml-auto flex shrink-0 gap-1 pl-4 max-lg:hidden">
           {nav.map(item => {
             const current = isCurrent(item, pathname);
             return (
@@ -101,21 +108,22 @@ export function SiteHeader({ game, nav, user, onLogout, action, homeHref = "/", 
         {account && (
           <div className="ml-4 flex min-w-0 items-center gap-2 max-lg:hidden xl:ml-8">
             {user ? <Player user={user} className="text-right text-control" /> : action}
-            {user && onLogout && <Button variant="ghost" size="sm" pending={leaving} onClick={leave} className="mr-hang">Salir</Button>}
+            {user && onLogout && <Button variant="ghost" size="sm" pending={leaving} onClick={leave}>Salir</Button>}
           </div>
         )}
 
-        {/* Mientras no se sabe quién juega puede no haber nada que abrir. */}
-        {(account || nav.length > 0) && <Button variant="ghost" size="sm" aria-haspopup="dialog" onClick={() => setMenuOpen(true)} className="ml-auto mr-hang lg:hidden">Menú</Button>}
+        <SoundControls className="max-lg:ml-auto lg:-mr-2 lg:ml-2" />
+        {/* Mientras no se sabe quién juega puede no haber nada que abrir, pero su lugar ya está apartado. */}
+        <Button variant="ghost" size="sm" aria-haspopup="dialog" onClick={() => setMenuOpen(true)} className={cx("mr-hang lg:hidden", !account && nav.length === 0 && "invisible")}>Menú</Button>
       </div>
       <Notice tone="error" className="mx-auto w-page pb-3">{!menuOpen && failure}</Notice>
 
-      <Dialog open={menuOpen} onClose={() => setMenuOpen(false)} title="Menú" locked={leaving}>
+      <Dialog open={menuOpen} onClose={closeMenu} title="Menú" locked={leaving}>
         <nav aria-label="Secciones" className="-mx-3 grid">
           {nav.map(item => {
             const current = isCurrent(item, pathname);
             return (
-              <Link key={item.href} href={item.href} aria-current={current ? "page" : undefined} onClick={() => setMenuOpen(false)} className={cx(LINK, "px-3 py-3 font-medium pressed:bg-raised", current ? "text-text" : "text-subtle")}>
+              <Link key={item.href} href={item.href} aria-current={current ? "page" : undefined} onClick={closeMenu} className={cx(LINK, "px-3 py-3 font-medium pressed:bg-raised", current ? "text-text" : "text-subtle")}>
                 {item.label}
               </Link>
             );

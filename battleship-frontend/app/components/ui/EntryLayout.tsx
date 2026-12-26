@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Logo } from "./Brand";
 import { cx } from "./cx";
 import { SiteFooter } from "./SiteFooter";
+import { SoundControls } from "./SoundControls";
 
 export interface EntryLayoutProps {
   /** Nombre del juego. */
@@ -19,7 +20,8 @@ export interface EntryLayoutProps {
  */
 export function EntryLayout({ game, description, children, className }: EntryLayoutProps) {
   return (
-    <div className={cx("flex min-h-dvh flex-col", className)}>
+    <div className={cx("relative flex min-h-dvh flex-col", className)}>
+      <SoundControls className="absolute right-2 top-2 lg:right-4 lg:top-4" />
       <main className="mx-auto grid w-page flex-1 grid-cols-entry-narrow content-start justify-center gap-8 pb-8 pt-entry lg:grid-cols-entry lg:gap-24">
         <div className="min-w-0 lg:pt-20">
           <Logo width={400} className="w-entry-logo" />

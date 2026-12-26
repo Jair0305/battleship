@@ -118,8 +118,9 @@ function heard() {
   heardAt = Date.now();
 }
 
+/** Also in a hidden tab: whoever waits there for a rival or for their turn hears it. */
 function syncAll() {
-  if (document.visibilityState === "visible") listeners.forEach((listener) => listener.onSync());
+  listeners.forEach((listener) => listener.onSync());
 }
 
 /** A phone that wakes up may not know yet that its connection is gone. */
@@ -135,8 +136,8 @@ function returned() {
 
 function check() {
   reviveIfDead();
-  // Without a live connection the page still keeps up, only slower.
-  if (!client?.connected) syncAll();
+  // Without a live connection the page still keeps up, only slower. A hidden one waits for the connection.
+  if (!client?.connected && document.visibilityState === "visible") syncAll();
 }
 
 /** Counts from the first cut: failed attempts to come back do not start the wait again. */

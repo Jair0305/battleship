@@ -4,12 +4,13 @@ import { useCallback, useState } from "react";
 import { api, errorText } from "../lib/api";
 import { isChatMessage, mergeMessages, unreadCount } from "../lib/chat";
 import type { ChatMessage } from "../lib/types";
+import { sound } from "../sound";
 import { useRealtime } from "./useRealtime";
 
 export type TableChatState = ReturnType<typeof useTableChat>;
 
-/** Lives with the table, so the messages and the draft survive when the chat is closed. */
-export function useTableChat(mesaId: number) {
+/** Lives with the table, so the messages and the draft survive when the chat is closed. `name` is who reads it. */
+export function useTableChat(mesaId: number, name: string) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -26,7 +27,9 @@ export function useTableChat(mesaId: number) {
     [`/topic/mesas/${mesaId}/chat`],
     (_topic, body) => {
       try {
-        add(JSON.parse(body));
+        const message: unknown = JSON.parse(body);
+        add(message);
+        if (isChatMessage(message) && message.sender !== name) sound.play("message", { alert: true });
       } catch {
         // Not a message.
       }
